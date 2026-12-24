@@ -20,7 +20,7 @@ public final class MainActivity extends Activity implements Homie.View {
         setContentView(R.layout.main);
         homie = Homie.get(this);
         state = findViewById(R.id.state); heard = findViewById(R.id.heard); log = findViewById(R.id.log); mic = findViewById(R.id.mic); free = findViewById(R.id.free); scroll = findViewById(R.id.scroll);
-        mic.setOnClickListener(v -> { if (homie.busy) homie.stopAll(); else if (mayHear()) homie.tapToTalk(); });
+        mic.setOnClickListener(v -> { if (homie.busy) homie.stopAll(); else if (homie.remote.connected() || mayHear()) homie.tapToTalk(); });
         free.setOnClickListener(v -> {
             if (free.isChecked() && !mayHear()) { free.setChecked(false); return; }
             Intent i = new Intent(this, HomieService.class);
@@ -42,19 +42,7 @@ public final class MainActivity extends Activity implements Homie.View {
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); test(i); }
-    private void test(Intent i) {
-        if (i == null) return;
-        if (i.hasExtra("selftest")) homie.selfTest(i.getStringExtra("selftest"));
-        // Extra "b64": Google's guesses from the other phone, one per line, as URL-safe base64.
-        if (i.getComponent() != null && i.getComponent().getClassName().endsWith(".Say") && i.hasExtra("b64")) {
-            try {
-                String t = new String(android.util.Base64.decode(i.getStringExtra("b64"), android.util.Base64.URL_SAFE), java.nio.charset.StandardCharsets.UTF_8);
-                i.removeExtra("b64");
-                homie.view = this;
-                if (!t.trim().isEmpty() && t.length() < 2000 && !homie.busy) homie.command(Words.best(Arrays.asList(t.split("\n"))));
-            } catch (IllegalArgumentException e) { line("I couldn't read that.", true); }
-        }
-    }
+    private void test(Intent i) { if (i != null && i.hasExtra("selftest")) homie.selfTest(i.getStringExtra("selftest")); }
 
     private void key(int k) { new Thread(() -> { try { homie.pilot.keys(k, 1); } catch (Exception e) { homie.line(e.getMessage(), true); } }).start(); }
 

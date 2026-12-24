@@ -16,7 +16,7 @@ final class Homie implements Pilot.Host {
     private static Homie me;
     static synchronized Homie get(Context c) { if (me == null) me = new Homie(c.getApplicationContext()); return me; }
 
-    final Context ctx; final Tv tv; final Brain brain; final Ears ears; final Pilot pilot; final Google google;
+    final Context ctx; final Tv tv; final Brain brain; final Ears ears; final Pilot pilot; final Google google; final Remote remote = new Remote();
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextToSpeech voice; private boolean canSpeak;
@@ -75,6 +75,7 @@ final class Homie implements Pilot.Host {
 
     /** One tap on the mic: the next sentence is a command. A second tap ends it early. */
     void tapToTalk() {
+        if (remote.listening()) { remote.finish(); return; }
         if (google.listening()) { google.finish(); return; }
         tapped = true; ears.poke = true;
         if (listening == null || !listening.isAlive()) listen();
@@ -94,7 +95,7 @@ final class Homie implements Pilot.Host {
             AudioRecord mic = null;
             try {
                 do {
-                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand(""); continue; }
+                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand("", true); continue; }
                     if (busy || canSpeak && voice.isSpeaking()) { Thread.sleep(150); continue; }
                     if (mic == null) mic = Ears.mic();
                     short[] pcm = ears.sentence(mic, 0, v -> show(x -> x.level(v)));
@@ -102,7 +103,7 @@ final class Homie implements Pilot.Host {
                     String s = ears.write(pcm), after = s.isEmpty() ? null : Words.afterWake(s);
                     if (after == null) continue;
                     mic = close(mic);
-                    hearCommand(after);
+                    hearCommand(after, false);
                 } while (ears.run && handsFree || tapped);
             } catch (Exception e) { line(e.getMessage() == null ? "I can't use the microphone." : e.getMessage(), true); state("Ready"); }
             finally { close(mic); show(v -> v.level(0)); }
@@ -113,9 +114,21 @@ final class Homie implements Pilot.Host {
     private static AudioRecord close(AudioRecord m) { if (m != null) { try { m.stop(); } catch (IllegalStateException ignored) { } m.release(); } return null; }
 
     /** Google hears the command. Without Google, the small offline model does its best. */
-    private void hearCommand(String offlineGuess) throws Exception {
+    private void hearCommand(String offlineGuess, boolean tappedMic) throws Exception {
         state("Listening");
         String said;
+        // Tapped while another phone controls this one: that phone's microphone is the one near the user.
+        if (tappedMic && remote.connected()) {
+            try {
+                List<String> g = remote.listen(lang(), w -> show(v -> v.heard(w)), l -> show(v -> v.level(l)));
+                said = Words.best(g);
+                android.util.Log.i("Homie", "remote " + lang() + " " + g + " -> " + said);
+                show(v -> v.level(0));
+                if (said.trim().isEmpty()) { line("I didn't hear anything.", true); rest(); } else command(said);
+                return;
+            } catch (Remote.Told e) { line(e.getMessage(), true); rest(); return; }
+            catch (Remote.Gone e) { android.util.Log.w("Homie", "remote gone, using this phone's mic"); }
+        }
         try {
             List<String> g = google.listen(lang(), w -> show(v -> v.heard(w)), l -> show(v -> v.level(l)));
             said = Words.best(g);
