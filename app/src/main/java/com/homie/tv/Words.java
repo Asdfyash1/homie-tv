@@ -19,7 +19,32 @@ final class Words {
 
     static String clean(String s) {
         String t = s.toLowerCase(Locale.ROOT).replaceAll("[.,!?;:\"“”]", " ").trim().replaceAll("\\s+", " ");
-        return teluguDigits(digitSlips(t));
+        return teluguDigits(digitSlips(spelling(t)));
+    }
+
+    private static final Map<String, String> TYPO = new HashMap<>(), SOUND = new HashMap<>();
+    static {
+        String[] t = "opn open opne open oepn open opan open plya play paly play ply play pley play bak back bck back hom home hme home mut mute mutte mute unmut unmute nd and otg ott wat what jiio jio geo jio vol volume secnd second dwn down rite right lft left".split(" ");
+        for (int i = 0; i < t.length; i += 2) TYPO.put(t[i], t[i + 1]);
+        for (String w : "netflix youtube disney hotstar navigator volume increase decrease channel change scroll settings screen search select video".split(" ")) SOUND.put(w.charAt(0) + skeleton(w), w);
+    }
+
+    /** The letters of a word that people rarely get wrong: no vowels, no doubled letters. */
+    private static String skeleton(String w) {
+        StringBuilder b = new StringBuilder();
+        for (char c : w.toCharArray()) if ("aeiouy".indexOf(c) < 0 && (b.length() == 0 || b.charAt(b.length() - 1) != c)) b.append(c);
+        return b.toString();
+    }
+
+    /** Repairs misspelled command words and app names ("ntflix", "volum incrse"). Other words, like film titles, stay as typed. */
+    static String spelling(String s) {
+        String[] w = s.split(" ");
+        for (int i = 0; i < w.length; i++) {
+            if (TYPO.containsKey(w[i])) { w[i] = TYPO.get(w[i]); continue; }
+            String right = w[i].isEmpty() ? null : SOUND.get(w[i].charAt(0) + skeleton(w[i]));
+            if (right != null && skeleton(right).length() > 2 && Math.abs(right.length() - w[i].length()) < 3) w[i] = right;
+        }
+        return String.join(" ", w);
     }
 
     /** "six five a" -> "six five eight": sound-alikes count only straight after two spoken digits. */

@@ -16,6 +16,15 @@ public class LogicTest {
         assertEquals("open a movie", Words.clean("open a movie"));
         assertEquals("move right two times", Words.clean("move right two times"));
     }
+    @Test public void spelling() {
+        assertEquals("open jio tv and play 1404", Words.clean("opn jio tv nd ply 1404"));
+        assertEquals("netflix open chey", Words.clean("ntflix opn chey"));
+        assertEquals("volume increase", Words.clean("volum incrse"));
+        assertEquals("open ott navigator enter 1404", Words.clean("opne otg navigater enter 1404"));
+        assertEquals("play disney on jio tv +", Words.clean("pley dosney on jiio tv +"));
+        for (String same : new String[]{"play the dark knight", "play drishyam", "play forest gump", "play pushpa in youtube", "sound tagginchu", "open sun nxt app", "move left two times", "play the secret", "select videos"})
+            assertEquals(same, Words.clean(same));
+    }
     @Test public void wake() {
         assertEquals("open netflix", Words.afterWake("hay homey open netflix"));
         assertEquals("", Words.afterWake("Hey Homie"));
