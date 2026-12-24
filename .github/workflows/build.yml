@@ -1,0 +1,34 @@
+name: Build app
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { LLAMA: b13688 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Fetch the two engines
+        run: |
+          L=app/src/main/jniLibs/arm64-v8a; mkdir -p $L /tmp/l
+          curl -fsSL --retry 3 https://huggingface.co/Cactus-Compute/cactus/resolve/main/releases/4.1.0/android-arm64/cactus -o $L/libhomie_stt.so
+          echo "6279b8c23ed5bebb36b9dd93e485e4fad629b20785167c7ae558975533e6922f  $L/libhomie_stt.so" | sha256sum -c
+          curl -fsSL --retry 3 https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-android-arm64.tar.gz | tar xz -C /tmp/l
+          cd /tmp/l/llama-$LLAMA; ls -la
+          D=$GITHUB_WORKSPACE/$L
+          cp llama-server $D/libhomie_llm.so
+          cp libllama-server-impl.so libllama-common.so libmtmd.so libllama.so libggml.so libggml-base.so libggml-cpu-*.so $D/
+          S=$(ls -d $ANDROID_HOME/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip | tail -1)
+          for f in $D/libllama*.so $D/libggml*.so $D/libmtmd.so; do $S --strip-unneeded $f; done
+          ls -la $D
+      - name: Test and build
+        env: { KEYSTORE_PASS: '${{ secrets.KEYSTORE_PASS }}', KEYSTORE_B64: '${{ secrets.KEYSTORE_B64 }}' }
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/k.p12; export KEYSTORE_FILE=$RUNNER_TEMP/k.p12
+          gradle --no-daemon testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: homie-tv, path: app/build/outputs/apk/debug/app-debug.apk, retention-days: 14 }

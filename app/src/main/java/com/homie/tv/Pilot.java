@@ -1,0 +1,244 @@
+package com.homie.tv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.net.URLEncoder;
+import java.util.*;
+import org.json.JSONObject;
+
+/** Carries out the steps on the TV: looks at the screen, acts, looks again. */
+final class Pilot {
+    interface Host { void say(String s); boolean confirm(String q); }
+    static final class Stuck extends Exception { Stuck(String m) { super(m); } }
+
+    private static final String JIO = "com.jio.media.jiotvplus";
+    private static final Map<String, String> APPS = new LinkedHashMap<>();
+    static {
+        String[] a = {"jiotv", JIO, "netflix", "com.netflix.ninja", "youtube", "com.google.android.youtube.tv", "hotstar", "in.startv.hotstar",
+                "prime", "com.amazon.amazonvideo.livingroom", "sun nxt", "com.suntv.sunnxt", "sony liv", "com.sonyliv", "zee five", "com.graymatrix.did",
+                "aha", "ahaflix.tv", "mx player", "com.mxtech.videoplayer.television", "spotify", "com.spotify.tv.android", "play store", "com.android.vending", "vlc", "org.videolan.vlc"};
+        for (int i = 0; i < a.length; i += 2) APPS.put(a[i], a[i + 1]);
+    }
+    static final String CHANNELS = "disney=658\nzee telugu=1404\nzee telugu hd=1403\ngemini tv=1405";
+
+    private final Tv tv; private final Host host; private final SharedPreferences prefs;
+    volatile boolean stop;
+
+    Pilot(Context c, Tv t, Host h) { tv = t; host = h; prefs = c.getSharedPreferences("s", 0); }
+
+    void run(List<JSONObject> steps) throws Exception {
+        stop = false;
+        tv.connect();
+        for (JSONObject s : steps) {
+            if (stop) throw new Stuck("Stopped.");
+            host.say(words(s));
+            step(s);
+        }
+    }
+
+    static String words(JSONObject s) {
+        switch (s.optString("do")) {
+            case "open": return "Open " + s.optString("app");
+            case "channel": return "Channel " + (s.has("number") ? s.optInt("number") : s.optString("name"));
+            case "play": return "Play " + s.optString("title");
+            case "search": return "Search " + s.optString("text");
+            case "pick": return s.optInt("n") < 0 ? "Pick the last one" : "Pick number " + s.optInt("n");
+            case "volume": return "Volume " + s.optString("dir") + " " + s.optInt("by", 3);
+            case "move": return "Move " + s.optString("dir") + " " + s.optInt("by", 1);
+            case "press": return "Press " + s.optString("key");
+            case "select": return "Select " + s.optString("name");
+            case "find": return "Look for " + s.optString("name");
+            case "type": return "Type " + s.optString("text");
+            case "mute": return "Mute";
+            case "unmute": return "Unmute";
+            case "off": return "Turn the TV off";
+            default: return "Which one do you mean?";
+        }
+    }
+
+    private void step(JSONObject s) throws Exception {
+        switch (s.getString("do")) {
+            case "open": open(s.getString("app")); break;
+            case "channel": channel(s); break;
+            case "play": search(s.getString("title"), true); break;
+            case "search": search(s.getString("text"), false); break;
+            case "pick": pick(s.getInt("n")); break;
+            case "volume": keys("up".equals(s.getString("dir")) ? 24 : 25, s.optInt("by", 3)); break;
+            case "mute": mute(true); break;
+            case "unmute": mute(false); break;
+            case "off": if (host.confirm("Turn the TV off?")) keys(223, 1); else throw new Stuck("Okay, I left the TV on."); break;
+            case "move": keys(Map.of("up", 19, "down", 20, "left", 21, "right", 22).get(s.getString("dir")), s.optInt("by", 1)); break;
+            case "press": press(s.getString("key")); break;
+            case "select": select(s.getString("name")); break;
+            case "find": find(s.getString("name")); break;
+            case "type": type(s.getString("text")); break;
+            default: throw new Stuck("Which one do you mean?");
+        }
+    }
+
+    // ---- helpers
+
+    void keys(int code, int times) throws Exception {
+        StringBuilder b = new StringBuilder("input keyevent");
+        for (int i = 0; i < times; i++) b.append(' ').append(code);
+        tv.sh(b.toString(), 30);
+    }
+
+    private void press(String k) throws Exception {
+        if (k.equals("ok")) { Screen s = look(); guard(s, s.focus == null ? "" : s.focus.label); }
+        keys(Map.of("ok", 23, "back", 4, "home", 3, "play", 126, "pause", 127).get(k), 1);
+    }
+
+    Screen look() throws Exception {
+        for (int i = 0; ; i++) {
+            String x = tv.sh("rm -f /data/local/tmp/homie.xml; uiautomator dump /data/local/tmp/homie.xml >/dev/null 2>&1; cat /data/local/tmp/homie.xml 2>/dev/null; rm -f /data/local/tmp/homie.xml", 25);
+            if (x.contains("</hierarchy>") || i == 1) return Screen.parse(x);
+            Thread.sleep(1200);
+        }
+    }
+
+    private String front() throws Exception {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([\\w.]+)/[\\w.$]+}").matcher(tv.sh("dumpsys window | grep -m1 mCurrentFocus"));
+        return m.find() ? m.group(1) : "";
+    }
+
+    private void pause(int ms) throws Exception { for (int i = 0; i < ms && !stop; i += 100) Thread.sleep(100); if (stop) throw new Stuck("Stopped."); }
+
+    /** Asks first before anything that signs in, costs money or removes things. */
+    private void guard(Screen s, String label) throws Exception {
+        if ((Screen.risky(label) || s.signIn()) && !host.confirm("Press \"" + (label.isEmpty() ? "OK" : label) + "\" on the TV? It may sign in, cost money or change something."))
+            throw new Stuck("Okay, I didn't press it.");
+    }
+
+    private static String safe(String s) { return s.replaceAll("[^\\p{L}\\p{M}\\p{N} \\-]", " ").trim().replaceAll("\\s+", " "); }
+
+    // ---- apps and channels
+
+    private void open(String name) throws Exception {
+        String n = Words.key(name);
+        if (n.equals("settings")) { tv.sh("am start -a android.settings.SETTINGS"); pause(1500); return; }
+        String all = tv.sh("pm list packages"), pkg = APPS.get(n);
+        if (pkg != null && !all.contains("package:" + pkg)) pkg = null;
+        if (pkg == null) {
+            String q = n.replace(" ", "");
+            if (q.length() > 3) for (String l : all.split("\\s+")) if (l.replace(".", "").replace("_", "").toLowerCase(Locale.ROOT).contains(q)) { pkg = l.substring(8); break; }
+        }
+        if (pkg == null && number(n) != null) { digits(number(n)); return; }
+        if (pkg == null) { keys(3, 1); pause(2500); select(name); return; }
+        launch(pkg);
+    }
+
+    private void launch(String pkg) throws Exception {
+        if (!pkg.matches("[A-Za-z0-9_.]+")) throw new Stuck("I can't open that app.");
+        if (front().equals(pkg)) return;
+        tv.sh("monkey -p " + pkg + " -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1 || monkey -p " + pkg + " -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1", 25);
+        for (int i = 0; i < 12; i++) { pause(700); if (front().equals(pkg)) { pause(pkg.equals(JIO) ? 12000 : 5000); return; } }
+        throw new Stuck("That app didn't open.");
+    }
+
+    private Integer number(String name) {
+        String q = Words.key(name).replaceAll(" (channel|tv)$", ""); Integer loose = null;
+        for (String l : prefs.getString("channels", CHANNELS).split("\n")) {
+            String[] p = l.split("=");
+            if (p.length != 2 || !p[1].trim().matches("\\d{1,4}")) continue;
+            String k = Words.key(p[0]); int v = Integer.parseInt(p[1].trim());
+            if (k.equals(Words.key(name))) return v;
+            if (loose == null && k.replaceAll(" (channel|tv)$", "").equals(q)) loose = v;
+        }
+        return loose;
+    }
+
+    private void channel(JSONObject s) throws Exception {
+        Integer n = s.has("number") ? Integer.valueOf(s.getInt("number")) : number(s.getString("name"));
+        if (n == null) throw new Stuck("I don't know the number for " + s.getString("name") + ". Add it in Settings, or say the number.");
+        digits(n);
+    }
+
+    private void digits(int n) throws Exception {
+        String f = front();
+        if (!f.equals(JIO) && !f.contains("ottnavigator")) launch(JIO);
+        StringBuilder b = new StringBuilder("input keyevent");
+        for (char c : String.valueOf(n).toCharArray()) b.append(' ').append(7 + c - '0');
+        tv.sh(b.toString());
+    }
+
+    private void mute(boolean want) throws Exception {
+        String a = tv.sh("dumpsys audio | grep -A3 'STREAM_MUSIC:' | grep -m1 -i 'muted'");
+        if (!a.toLowerCase(Locale.ROOT).contains(want ? "true" : "false")) keys(164, 1);
+    }
+
+    // ---- finding and choosing things
+
+    private void search(String what, boolean play) throws Exception {
+        String q = safe(what), f = front(), u = URLEncoder.encode(q, "UTF-8");
+        if (q.isEmpty()) throw new Stuck("What should I search for?");
+        if (f.equals(APPS.get("youtube"))) tv.sh("am start -a android.intent.action.VIEW -d 'https://www.youtube.com/results?search_query=" + u + "' " + f);
+        else if (f.equals(APPS.get("netflix"))) tv.sh("am start -a android.intent.action.VIEW -d 'https://www.netflix.com/search?q=" + u + "' " + f);
+        else tv.sh("am start -a android.search.action.GLOBAL_SEARCH --es query '" + q + "'");
+        pause(5000);
+        if (!play) return;
+        Screen s = look(); Screen.Item i = s.find(q);
+        if (i == null) throw new Stuck("I searched for " + q + ". Tell me which one to play.");
+        choose(s, i);
+    }
+
+    private void select(String name) throws Exception {
+        Screen s = look(); Screen.Item i = s.find(name);
+        for (int n = 0; i == null && n < 3 && !s.items.isEmpty(); n++) { keys(20, 1); pause(500); s = look(); i = s.find(name); }
+        if (i == null) throw new Stuck(s.items.isEmpty() ? "I can't read this screen. Use move and OK." : "I can't see " + name + " on the screen.");
+        choose(s, i);
+    }
+
+    private void find(String name) throws Exception {
+        String before = "";
+        for (int n = 0; n < 12; n++) {
+            Screen s = look();
+            if (s.find(name) != null) return;
+            if (s.items.isEmpty()) throw new Stuck("I can't read this screen. Say move down instead.");
+            String now = s.all + (s.focus == null ? "" : s.focus.t);
+            if (now.equals(before)) break;
+            before = now; keys(20, 2); pause(500);
+        }
+        throw new Stuck("I couldn't find " + name + ".");
+    }
+
+    private void pick(int n) throws Exception {
+        Screen s = look(); Screen.Item i = s.nth(n);
+        if (i != null) { choose(s, i); return; }
+        if (!s.items.isEmpty() || n < 0) throw new Stuck("I can't tell which one that is. Say its name.");
+        // Screens with no text: count from the item that is selected now.
+        keys(22, n - 1 == 0 ? 0 : n - 1); keys(23, 1);
+    }
+
+    private void choose(Screen s, Screen.Item i) throws Exception {
+        guard(s, i.label);
+        tv.sh("input tap " + i.x() + " " + i.y());
+        pause(1500);
+        Screen now = look();
+        if (!now.all.equals(s.all)) return;
+        // The tap did nothing: walk there with the arrows.
+        int same = 0;
+        for (int n = 0; n < 14; n++) {
+            Screen.Item f = now.focus;
+            if (f == null) throw new Stuck("I can't tell what is selected. Use move and OK.");
+            int dx = i.x() - f.x(), dy = i.y() - f.y();
+            boolean on = f.l <= i.x() && f.r >= i.x() && f.t <= i.y() && f.b >= i.y();
+            if (on) { keys(23, 1); return; }
+            boolean vertical = Math.abs(dy) > (f.b - f.t) / 2;
+            keys(vertical ? (dy > 0 ? 20 : 19) : (dx > 0 ? 22 : 21), 1);
+            pause(300);
+            now = look();
+            same = now.focus != null && now.focus.l == f.l && now.focus.t == f.t ? same + 1 : 0;
+            if (same > 1) break;
+            Screen.Item moved = now.find(i.label);
+            if (moved != null) i = moved;
+        }
+        throw new Stuck("I couldn't reach " + i.label + ".");
+    }
+
+    private void type(String text) throws Exception {
+        String t = safe(text);
+        if (!t.matches("[A-Za-z0-9 \\-]+")) throw new Stuck("The TV can only take English letters and numbers when typing.");
+        tv.sh("input text '" + t.replace(" ", "%s") + "'");
+    }
+}

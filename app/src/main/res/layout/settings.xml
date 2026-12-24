@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:labelFor="@id/ip" android:text="TV address (leave empty to search)" />
+<EditText android:id="@+id/ip" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="phone" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:labelFor="@id/channels" android:text="Channel names, one per line: name=number" />
+<EditText android:id="@+id/channels" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="top" android:inputType="textMultiLine" android:minLines="5" />
+</LinearLayout>

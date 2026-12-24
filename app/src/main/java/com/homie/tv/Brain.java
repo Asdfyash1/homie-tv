@@ -1,0 +1,101 @@
+package com.homie.tv;
+
+import android.content.Context;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.json.*;
+
+/** The trained command model, running inside this phone. */
+final class Brain {
+    private static final int PORT = 18765;
+    private final Context ctx;
+    private final String secret = UUID.randomUUID().toString();
+    private Process server;
+
+    Brain(Context c) { ctx = c; }
+
+    File model() { return new File(ctx.getExternalFilesDir(null), "tv.gguf"); }
+
+    static String prompt(String cleaned) {
+        return "<|im_start|>system\nTV command to JSON steps.<|im_end|>\n<|im_start|>user\n" + cleaned.replace("<|", "")
+                + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
+    }
+
+    synchronized void start() throws Exception {
+        if (server != null && server.isAlive() && healthy()) return;
+        stop();
+        if (!model().exists()) throw new IOException("The command model isn't on this phone yet.");
+        String lib = ctx.getApplicationInfo().nativeLibraryDir;
+        ProcessBuilder p = new ProcessBuilder(lib + "/libhomie_llm.so", "-m", model().getPath(), "--host", "127.0.0.1", "--port", "" + PORT,
+                "-c", "1024", "-t", "4", "-np", "1", "--api-key", secret, "--no-webui");
+        p.environment().put("LD_LIBRARY_PATH", lib);
+        p.environment().put("HOME", ctx.getCacheDir().getPath());
+        p.redirectErrorStream(true).redirectOutput(new File(ctx.getCacheDir(), "llm.log"));
+        server = p.start();
+        for (int i = 0; i < 240; i++) {
+            if (!server.isAlive()) throw new IOException("The command model stopped while starting.");
+            if (healthy()) return;
+            Thread.sleep(250);
+        }
+        stop();
+        throw new IOException("The command model took too long to start.");
+    }
+
+    synchronized void stop() { if (server != null) server.destroy(); server = null; }
+
+    private boolean healthy() {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + PORT + "/health").openConnection();
+            c.setConnectTimeout(500); c.setReadTimeout(1000);
+            return c.getResponseCode() == 200;
+        } catch (IOException e) { return false; }
+    }
+
+    List<JSONObject> think(String cleaned) throws Exception {
+        start();
+        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + PORT + "/completion").openConnection();
+        c.setConnectTimeout(2000); c.setReadTimeout(45000); c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Authorization", "Bearer " + secret);
+        JSONObject q = new JSONObject().put("prompt", prompt(cleaned)).put("n_predict", 140).put("temperature", 0).put("cache_prompt", true);
+        try (OutputStream o = c.getOutputStream()) { o.write(q.toString().getBytes(StandardCharsets.UTF_8)); }
+        try (InputStream in = c.getInputStream()) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            return steps(new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8)).getString("content"));
+        }
+    }
+
+    private static final Set<String> DO = new HashSet<>(Arrays.asList("open channel play search pick volume mute unmute off move press ask select find type".split(" ")));
+    private static final Set<String> KEYS = new HashSet<>(Arrays.asList("ok back home play pause".split(" ")));
+    private static final Set<String> DIRS = new HashSet<>(Arrays.asList("up down left right".split(" ")));
+
+    /** Only known steps with sensible values get through; anything else rejects the whole answer. */
+    static List<JSONObject> steps(String text) throws JSONException {
+        int a = text.indexOf('['), z = text.lastIndexOf(']');
+        if (a < 0 || z < a) throw new JSONException("no steps");
+        JSONArray arr = new JSONArray(text.substring(a, z + 1));
+        if (arr.length() > 8) throw new JSONException("too many steps");
+        List<JSONObject> out = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject s = arr.getJSONObject(i); String d = s.getString("do"); boolean ok = DO.contains(d);
+            switch (d) {
+                case "open": ok = !s.optString("app").isEmpty(); break;
+                case "channel": ok = s.has("number") ? s.getInt("number") >= 0 && s.getInt("number") <= 9999 : !s.optString("name").isEmpty(); break;
+                case "play": ok = !s.optString("title").isEmpty(); break;
+                case "search": case "type": ok = !s.optString("text").isEmpty(); break;
+                case "select": case "find": ok = !s.optString("name").isEmpty(); break;
+                case "pick": ok = s.getInt("n") == -1 || s.getInt("n") > 0 && s.getInt("n") < 30; break;
+                case "press": ok = KEYS.contains(s.getString("key")); break;
+                case "move": ok = DIRS.contains(s.getString("dir")) && s.optInt("by", 1) > 0 && s.optInt("by", 1) <= 20; break;
+                case "volume": ok = ("up".equals(s.getString("dir")) || "down".equals(s.getString("dir"))) && s.optInt("by", 3) > 0 && s.optInt("by", 3) <= 30; break;
+                default:
+            }
+            if (!ok) throw new JSONException("bad step " + s);
+            out.add(s);
+        }
+        return out;
+    }
+}

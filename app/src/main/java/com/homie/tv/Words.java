@@ -1,0 +1,79 @@
+package com.homie.tv;
+
+import java.util.*;
+
+/** Turns what the speech model wrote into the text the command model was trained on. */
+final class Words {
+    private static final String[] T1 = "సున్నా ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది పదకొండు పన్నెండు పదమూడు పద్నాలుగు పదిహేను పదహారు పదిహేడు పద్దెనిమిది పందొమ్మిది".split(" ");
+    private static final String[] T10 = "ఇరవై ముప్పై నలభై యాభై అరవై డెబ్బై ఎనభై తొంభై".split(" ");
+    private static final Set<String> BIG = new HashSet<>(Arrays.asList("వందల", "వందలు", "వంద", "నూట", "వేల", "వెయ్యి"));
+    private static final Map<String, Integer> UNIT = new HashMap<>(), TENS = new HashMap<>();
+    private static final Set<String> DIGIT = new HashSet<>(Arrays.asList("zero one two three four five six seven eight nine double".split(" ")));
+    private static final Map<String, String> SLIP = new HashMap<>();
+    static {
+        for (int i = 0; i < T1.length; i++) UNIT.put(T1[i], i);
+        for (int i = 0; i < T10.length; i++) TENS.put(T10[i], (i + 2) * 10);
+        String[] s = "a eight ate eight for four fore four to two too two won one tree three sex six o zero oh zero nein nine sevan seven fife five".split(" ");
+        for (int i = 0; i < s.length; i += 2) SLIP.put(s[i], s[i + 1]);
+    }
+
+    static String clean(String s) {
+        String t = s.toLowerCase(Locale.ROOT).replaceAll("[.,!?;:\"“”]", " ").trim().replaceAll("\\s+", " ");
+        return teluguDigits(digitSlips(t));
+    }
+
+    /** "six five a" -> "six five eight": sound-alikes count only straight after two spoken digits. */
+    static String digitSlips(String s) {
+        String[] w = s.split(" ");
+        int run = 0;
+        for (int i = 0; i < w.length; i++) {
+            if (DIGIT.contains(w[i])) { run++; continue; }
+            boolean endsHere = i == w.length - 1 || DIGIT.contains(w[i + 1]) || SLIP.containsKey(w[i + 1]);
+            if (run >= 2 && run < 4 && endsHere && SLIP.containsKey(w[i])) { w[i] = SLIP.get(w[i]); run++; } else run = 0;
+        }
+        return String.join(" ", w);
+    }
+
+    static String teluguDigits(String s) {
+        List<String> out = new ArrayList<>(), run = new ArrayList<>();
+        for (String x : s.split(" ")) {
+            if (UNIT.containsKey(x) || TENS.containsKey(x) || BIG.contains(x)) { run.add(x); continue; }
+            if (!run.isEmpty()) { out.add(number(run)); run.clear(); }
+            out.add(x);
+        }
+        if (!run.isEmpty()) out.add(number(run));
+        return String.join(" ", out);
+    }
+
+    private static String number(List<String> w) {
+        if (Collections.disjoint(w, BIG)) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < w.size(); i++) {
+                Integer t = TENS.get(w.get(i));
+                if (t == null) { b.append(UNIT.get(w.get(i))); continue; }
+                Integer u = i + 1 < w.size() ? UNIT.get(w.get(i + 1)) : null;
+                if (u != null && u > 0 && u < 10) { t += u; i++; }
+                b.append(t);
+            }
+            return b.toString();
+        }
+        int tot = 0, cur = 0;
+        for (String x : w) {
+            if (UNIT.containsKey(x)) cur += UNIT.get(x);
+            else if (TENS.containsKey(x)) cur += TENS.get(x);
+            else if (x.equals("నూట")) tot += 100;
+            else if (x.equals("వెయ్యి")) tot += 1000;
+            else if (x.equals("వేల")) { tot += Math.max(cur, 1) * 1000; cur = 0; }
+            else { tot += Math.max(cur, 1) * 100; cur = 0; }
+        }
+        return String.valueOf(tot + cur);
+    }
+
+    /** Text after the wake words, or null when they were not said. */
+    static String afterWake(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:\\S+ )?(?:(?:hey|hay|hi|he|a|హే|హాయ్) ?)?(?:homie|homey|homi|homy|home e|hommie|హోమీ|హోమి|హోమ్లీ)(?: |$)(.*)$").matcher(clean(s));
+        return m.matches() ? m.group(1).trim() : null;
+    }
+
+    static String key(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ").trim(); }
+}
