@@ -98,7 +98,7 @@ final class Pilot {
     }
 
     private String front() throws Exception {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([\\w.]+)/[\\w.$]+}").matcher(tv.sh("dumpsys window | grep -m1 mCurrentFocus"));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([\\w.]+)/[\\w.$]+\\}").matcher(tv.sh("dumpsys window | grep -m1 mCurrentFocus"));
         return m.find() ? m.group(1) : "";
     }
 

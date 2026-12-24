@@ -29,7 +29,7 @@ public final class MainActivity extends Activity implements Homie.View {
         EditText box = findViewById(R.id.box);
         box.setOnEditorActionListener((v, a, e) -> {
             if (a != EditorInfo.IME_ACTION_SEND && (e == null || e.getAction() != KeyEvent.ACTION_DOWN)) return false;
-            String s = box.getText().toString(); box.setText(""); if (!homie.busy) homie.command(s); return true;
+            String s = box.getText().toString(); box.setText(""); getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(box.getWindowToken(), 0); if (!homie.busy) homie.command(s); return true;
         });
         findViewById(R.id.settings).setOnClickListener(v -> settings());
         int[] ids = {R.id.back, R.id.up, R.id.home, R.id.left, R.id.ok, R.id.right, R.id.voldown, R.id.down, R.id.volup};

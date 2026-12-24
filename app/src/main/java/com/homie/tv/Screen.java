@@ -39,7 +39,7 @@ final class Screen {
         for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling())
             if (n instanceof Element) { String k = walk((Element) n); if (!k.isEmpty()) kids.append(k).append(' '); }
         String label = own.isEmpty() ? kids.toString().trim() : own;
-        Matcher m = Pattern.compile("\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]").matcher(e.getAttribute("bounds"));
+        Matcher m = Pattern.compile("\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]").matcher(e.getAttribute("bounds"));
         if (m.matches()) {
             Item i = new Item();
             i.label = label; i.l = Integer.parseInt(m.group(1)); i.t = Integer.parseInt(m.group(2));

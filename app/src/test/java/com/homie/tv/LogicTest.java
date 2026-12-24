@@ -43,4 +43,19 @@ public class LogicTest {
         assertNull(s.nth(9));
         assertTrue(Screen.risky("Buy now")); assertFalse(Screen.risky("Play now"));
     }
+    /** Android refuses a bare } in a pattern, though desktop Java accepts it. */
+    @Test public void patternsWorkOnAndroid() throws Exception {
+        java.util.regex.Pattern call = java.util.regex.Pattern.compile("(?:compile|matches|replaceAll|split)\\(\"((?:[^\"\\\\]|\\\\.)*)\"");
+        int seen = 0;
+        for (java.io.File f : new java.io.File("src/main/java/com/homie/tv").listFiles()) {
+            java.util.regex.Matcher m = call.matcher(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"));
+            while (m.find()) {
+                seen++;
+                String p = m.group(1).replace("\\\\", "\\");
+                String left = p.replaceAll("\\\\[pP]\\{\\w+\\}", "").replaceAll("\\\\.", "").replaceAll("\\{\\d+(,\\d*)?\\}", "");
+                assertFalse(f.getName() + ": " + p, left.contains("{") || left.contains("}"));
+            }
+        }
+        assertTrue(seen > 8);
+    }
 }
