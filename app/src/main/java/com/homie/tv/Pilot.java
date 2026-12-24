@@ -60,7 +60,7 @@ final class Pilot {
         switch (s.getString("do")) {
             case "open": open(s.getString("app")); break;
             case "channel": channel(s); break;
-            case "play": search(s.getString("title"), true); break;
+            case "play": play(s.getString("title")); break;
             case "search": search(s.getString("text"), false); break;
             case "pick": pick(s.getInt("n")); break;
             case "volume": keys("up".equals(s.getString("dir")) ? 24 : 25, s.optInt("by", 3)); break;
@@ -168,6 +168,12 @@ final class Pilot {
     }
 
     // ---- finding and choosing things
+
+    /** "Play Zee Telugu" means the channel, unless a video app is open. */
+    private void play(String title) throws Exception {
+        String f = front(); Integer n = number(title);
+        if (n != null && !f.equals(APPS.get("youtube")) && !f.equals(APPS.get("netflix"))) digits(n); else search(title, true);
+    }
 
     private void search(String what, boolean play) throws Exception {
         String q = safe(what), f = front(), u = URLEncoder.encode(q, "UTF-8");
