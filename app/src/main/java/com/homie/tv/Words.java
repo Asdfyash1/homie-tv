@@ -19,12 +19,38 @@ final class Words {
 
     static String clean(String s) {
         String t = s.toLowerCase(Locale.ROOT).replaceAll("[.,!?;:\"“”]", " ").trim().replaceAll("\\s+", " ");
-        return teluguDigits(digitSlips(spelling(t)));
+        return joinDigits(teluguDigits(digitSlips(spelling(t))));
+    }
+
+    /** Speech often splits a channel number: "6:58" and "1,404" arrive as "6 58" and "1 404". */
+    static String joinDigits(String s) {
+        List<String> out = new ArrayList<>();
+        for (String x : s.split(" ")) {
+            int last = out.size() - 1;
+            if (last >= 0 && x.matches("[0-9]+") && out.get(last).matches("[0-9]+") && x.length() + out.get(last).length() < 5) out.set(last, out.get(last) + x);
+            else out.add(x);
+        }
+        return String.join(" ", out);
+    }
+
+    private static final Set<String> COMMON = new HashSet<>(Arrays.asList(("open play channel search volume sound mute unmute netflix youtube hotstar jio tv ott navigator prime home back select next last first second third movie song songs enter type number up down left right scroll pause stop increase decrease reduce settings disney zee telugu gemini app "
+            + "pettu chey cheyi cheyyi penchu tagginchu marchu vellu ఓపెన్ పెట్టు చెయ్యి చేయి పెంచు తగ్గించు మార్చు వెళ్ళు వెతుకు ప్లే ఛానల్ టీవీ జియో సౌండ్ వాల్యూమ్ నెట్ఫ్లిక్స్ యూట్యూబ్ సినిమా పాట పాటలు").split(" ")));
+
+    /** Google's guesses come best first; one further down wins only if it looks clearly more like a TV command. */
+    static String best(List<String> guesses) {
+        String win = ""; double top = -99;
+        for (int i = 0; i < guesses.size(); i++) {
+            String[] w = clean(guesses.get(i)).split(" ");
+            double hit = 0; for (String x : w) if (COMMON.contains(x) || x.matches("[0-9]{1,4}")) hit++;
+            double score = 2 * hit / w.length - .25 * i;
+            if (score > top) { top = score; win = guesses.get(i); }
+        }
+        return win;
     }
 
     private static final Map<String, String> TYPO = new HashMap<>(), SOUND = new HashMap<>();
     static {
-        String[] t = "opn open opne open oepn open opan open plya play paly play ply play pley play bak back bck back hom home hme home mut mute mutte mute unmut unmute nd and otg ott wat what jiio jio geo jio vol volume secnd second dwn down rite right lft left".split(" ");
+        String[] t = "opn open opne open oepn open opan open plya play paly play ply play pley play bak back bck back hom home hme home mut mute mutte mute unmut unmute nd and otg ott wat what jiio jio geo jio jeo jio gio jio jiyo jio vol volume secnd second dwn down rite right lft left".split(" ");
         for (int i = 0; i < t.length; i += 2) TYPO.put(t[i], t[i + 1]);
         for (String w : "netflix youtube disney hotstar navigator volume increase decrease channel change scroll settings screen search select video".split(" ")) SOUND.put(w.charAt(0) + skeleton(w), w);
     }

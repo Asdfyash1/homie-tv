@@ -25,6 +25,13 @@ public class LogicTest {
         for (String same : new String[]{"play the dark knight", "play drishyam", "play forest gump", "play pushpa in youtube", "sound tagginchu", "open sun nxt app", "move left two times", "play the secret", "select videos"})
             assertEquals(same, Words.clean(same));
     }
+    @Test public void googleGuesses() {
+        assertEquals("open jio tv and play 658", Words.clean("Open Geo TV and play 6:58"));
+        assertEquals("play 1404", Words.clean("play 1,404"));
+        assertEquals("open jio tv", Words.best(java.util.Arrays.asList("open zoo tree", "open jio tv")));
+        assertEquals("reduce the sound", Words.best(java.util.Arrays.asList("reduce the sound", "produce the sound")));
+        assertEquals("", Words.best(new java.util.ArrayList<>()));
+    }
     @Test public void wake() {
         assertEquals("open netflix", Words.afterWake("hay homey open netflix"));
         assertEquals("", Words.afterWake("Hey Homie"));

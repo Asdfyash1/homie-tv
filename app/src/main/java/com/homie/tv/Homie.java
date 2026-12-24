@@ -16,15 +16,15 @@ final class Homie implements Pilot.Host {
     private static Homie me;
     static synchronized Homie get(Context c) { if (me == null) me = new Homie(c.getApplicationContext()); return me; }
 
-    final Context ctx; final Tv tv; final Brain brain; final Ears ears; final Pilot pilot;
+    final Context ctx; final Tv tv; final Brain brain; final Ears ears; final Pilot pilot; final Google google;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextToSpeech voice; private boolean canSpeak;
-    volatile View view; volatile boolean busy, handsFree; private volatile long awakeUntil;
+    volatile View view; volatile boolean busy, handsFree; private volatile boolean tapped;
     private Thread listening;
 
     private Homie(Context c) {
-        ctx = c; tv = new Tv(c); brain = new Brain(c); ears = new Ears(c); pilot = new Pilot(c, tv, this);
+        ctx = c; tv = new Tv(c); brain = new Brain(c); ears = new Ears(c); google = new Google(c); pilot = new Pilot(c, tv, this);
         voice = new TextToSpeech(c, s -> { canSpeak = s == TextToSpeech.SUCCESS; if (canSpeak) voice.setLanguage(new Locale("en", "IN")); });
         work.execute(() -> { try { state("Waking up"); brain.start(); state("Ready"); } catch (Exception e) { line(e.getMessage(), true); state("Not ready"); } });
     }
@@ -70,39 +70,67 @@ final class Homie implements Pilot.Host {
 
     void stopAll() { pilot.stop = true; if (!handsFree) ears.run = false; }
 
-    /** One tap on the mic: the next sentence is a command. */
+    String lang() { return ctx.getSharedPreferences("s", 0).getString("lang", "en-IN"); }
+    void setLang(String l) { ctx.getSharedPreferences("s", 0).edit().putString("lang", l).apply(); }
+
+    /** One tap on the mic: the next sentence is a command. A second tap ends it early. */
     void tapToTalk() {
-        awakeUntil = SystemClock.elapsedRealtime() + 9000;
-        if (listening == null || !listening.isAlive()) listen(false);
+        if (google.listening()) { google.finish(); return; }
+        tapped = true; ears.poke = true;
+        if (listening == null || !listening.isAlive()) listen();
         state("Listening");
     }
 
     void setHandsFree(boolean on) {
         handsFree = on;
-        if (on) { if (listening == null || !listening.isAlive()) listen(true); state("Say \"Hey Homie\""); } else { ears.run = false; state("Ready"); }
+        if (on) { if (listening == null || !listening.isAlive()) listen(); state("Say \"Hey Homie\""); } else { ears.run = false; state("Ready"); }
     }
 
-    private void listen(boolean loop) {
+    private void rest() { state(handsFree ? "Say \"Hey Homie\"" : "Ready"); }
+
+    private void listen() {
         ears.run = true;
         listening = new Thread(() -> {
             AudioRecord mic = null;
             try {
-                mic = Ears.mic();
                 do {
-                    short[] pcm = ears.sentence(mic, handsFree ? 0 : 7000, v -> show(x -> x.level(v)));
-                    if (pcm == null) { if (!handsFree) { state("Ready"); break; } continue; }
-                    if (busy || canSpeak && voice.isSpeaking()) continue;
-                    boolean awake = SystemClock.elapsedRealtime() < awakeUntil + pcm.length / 16;
-                    if (!handsFree) state("Understanding");
+                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand(""); continue; }
+                    if (busy || canSpeak && voice.isSpeaking()) { Thread.sleep(150); continue; }
+                    if (mic == null) mic = Ears.mic();
+                    short[] pcm = ears.sentence(mic, 0, v -> show(x -> x.level(v)));
+                    if (pcm == null || busy) continue;
                     String s = ears.write(pcm), after = s.isEmpty() ? null : Words.afterWake(s);
-                    if (after != null && after.isEmpty()) { awakeUntil = SystemClock.elapsedRealtime() + 7000; state("Listening"); speak("Yes?"); continue; }
-                    if (after != null || awake && !s.isEmpty()) { awakeUntil = 0; command(s); }
-                    else if (!handsFree) { line("I didn't hear anything.", true); state("Ready"); }
-                } while (ears.run && handsFree);
-            } catch (Exception e) { line(e.getMessage(), true); state("Ready"); }
-            finally { if (mic != null) { mic.stop(); mic.release(); } show(v -> v.level(0)); }
+                    if (after == null) continue;
+                    mic = close(mic);
+                    hearCommand(after);
+                } while (ears.run && handsFree || tapped);
+            } catch (Exception e) { line(e.getMessage() == null ? "I can't use the microphone." : e.getMessage(), true); state("Ready"); }
+            finally { close(mic); show(v -> v.level(0)); }
         }, "ears");
         listening.start();
+    }
+
+    private static AudioRecord close(AudioRecord m) { if (m != null) { try { m.stop(); } catch (IllegalStateException ignored) { } m.release(); } return null; }
+
+    /** Google hears the command. Without Google, the small offline model does its best. */
+    private void hearCommand(String offlineGuess) throws Exception {
+        state("Listening");
+        String said;
+        try {
+            List<String> g = google.listen(lang(), w -> show(v -> v.heard(w)), l -> show(v -> v.level(l)));
+            said = Words.best(g);
+            android.util.Log.i("Homie", "google " + lang() + " " + g + " -> " + said);
+        } catch (Google.Away e) {
+            android.util.Log.w("Homie", "google away: " + e.getMessage());
+            line(e.getMessage() + " Using the offline one.", true);
+            said = offlineGuess;
+            if (said.isEmpty()) {
+                AudioRecord m = Ears.mic();
+                try { short[] pcm = ears.sentence(m, 7000, v -> show(x -> x.level(v))); state("Understanding"); said = pcm == null ? "" : ears.write(pcm); } finally { close(m); }
+            }
+        }
+        show(v -> v.level(0));
+        if (said.trim().isEmpty()) { line("I didn't hear anything.", true); rest(); } else command(said);
     }
 
     /** Checks the engines on this phone without touching the TV. */

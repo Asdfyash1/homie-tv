@@ -14,7 +14,7 @@ final class Ears {
     interface Level { void at(float v); }
     static final int RATE = 16000, CHUNK = 800; // 50 ms
     private final Context ctx;
-    volatile boolean run;
+    volatile boolean run, poke; // poke: stop waiting, the mic button was tapped
 
     Ears(Context c) { ctx = c; }
 
@@ -26,7 +26,7 @@ final class Ears {
         short[] buf = new short[CHUNK], all = new short[RATE * 11];
         short[] pre = new short[CHUNK * 8]; // keeps the 0.4 s before speech was noticed
         int n = 0, quiet = 0, loud = 0; double floor = 0; boolean on = false;
-        for (int t = 0; run; t += 50) {
+        for (int t = 0; run && !poke; t += 50) {
             int got = 0;
             while (got < CHUNK) { int r = mic.read(buf, got, CHUNK - got); if (r <= 0) return null; got += r; }
             double sum = 0; for (short v : buf) sum += v * (double) v;
