@@ -28,6 +28,7 @@
         </activity>
         <service android:name=".HomieService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name=".BotService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".BotService$Check" android:exported="false" />
         <receiver android:name=".BotService$Again" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

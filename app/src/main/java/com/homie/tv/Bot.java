@@ -1,6 +1,8 @@
 package com.homie.tv;
 
 import android.content.*;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -23,8 +25,24 @@ final class Bot {
     private String code = ""; private long codeEnds, lockedUntil; private int wrong;
     private volatile CompletableFuture<Boolean> answer; private volatile long answerFrom; private volatile String answerKey = "";
     volatile String state = "Off";
+    /** The phone may sleep while the bot waits; Telegram's answer wakes it. listen: until the next question is sent. job: until a command is answered. */
+    private final PowerManager.WakeLock listen, job;
+    private volatile long heard;
 
-    Bot(Context c, Homie h) { prefs = c.getSharedPreferences("telegram", 0); homie = h; }
+    Bot(Context c, Homie h) { prefs = c.getSharedPreferences("telegram", 0); homie = h;
+        PowerManager p = c.getSystemService(PowerManager.class);
+        listen = p.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "homie:listen"); listen.setReferenceCounted(false);
+        job = p.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "homie:job"); job.setReferenceCounted(true);
+    }
+
+    /** Connects again if Telegram has been silent for too long (it answers every 50 seconds), or at once when the network changed. */
+    void check(boolean now) {
+        Thread t = loop; if (t == null) return;
+        if (!now && SystemClock.elapsedRealtime() - heard < 90000) return;
+        android.util.Log.i("Homie", "telegram reconnecting");
+        listen.acquire(20000);
+        HttpURLConnection c = waiting; if (c != null) new Thread(c::disconnect).start(); else t.interrupt(); // interrupt only ends a pause between tries
+    }
 
     boolean set() { return !prefs.getString("token", "").isEmpty(); }
     boolean everyone() { return prefs.getBoolean("everyone", false); }
@@ -42,10 +60,11 @@ final class Bot {
 
     synchronized void start() {
         if (!set() || loop != null) return;
+        heard = SystemClock.elapsedRealtime(); listen.acquire(20000);
         Thread t = new Thread(this::run, "telegram"); t.setDaemon(true); loop = t; t.start();
     }
 
-    synchronized void stop() { Thread t = loop; loop = null; state = "Off"; HttpURLConnection c = waiting; if (t != null) t.interrupt(); if (c != null) new Thread(c::disconnect).start(); }
+    synchronized void stop() { Thread t = loop; loop = null; state = "Off"; HttpURLConnection c = waiting; if (t != null) t.interrupt(); if (c != null) new Thread(c::disconnect).start(); if (listen.isHeld()) listen.release(); }
 
     private void run() {
         Thread me = Thread.currentThread(); int failed = 0; state = "Connecting";
@@ -66,16 +85,17 @@ final class Bot {
                 android.util.Log.w("Homie", "telegram refused " + e.code);
                 if (e.code == 401 || e.code == 404) { state = "Telegram doesn't accept this token"; loop = null; return; }
                 state = e.code == 409 ? "Another app is using this bot" : "Telegram is busy, trying again";
-                if (!rest(15)) return;
+                rest(15);
             } catch (Exception e) {
                 if (loop != me) return;
                 state = "No internet, trying again";
-                if (!rest(Math.min(60, 2 << Math.min(5, failed++)))) return;
+                rest(Math.min(60, 2 << Math.min(5, failed++)));
             }
         }
     }
 
-    private static boolean rest(int seconds) { try { Thread.sleep(seconds * 1000L); return true; } catch (InterruptedException e) { return false; } }
+    /** The first tries keep the phone awake; after that it may sleep until the regular check. */
+    private void rest(int seconds) { if (seconds <= 16) listen.acquire(seconds * 1000L + 20000); else if (listen.isHeld()) listen.release(); try { Thread.sleep(seconds * 1000L); } catch (InterruptedException ignored) { } }
 
     static Msg read(JSONObject u) {
         Msg m = new Msg(); JSONObject b = u.optJSONObject("callback_query"), x = b != null ? b.optJSONObject("message") : u.optJSONObject("message");
@@ -104,7 +124,11 @@ final class Bot {
         if (System.currentTimeMillis() / 1000 - m.date > 180) { send(m.chat, "I was offline when you sent \"" + shorten(m.text) + "\", so I didn't do it. Send it again if you still want it."); return; }
         call("sendChatAction", new JSONObject().put("chat_id", m.chat).put("action", "typing"), 15000, false);
         if (m.text.contains("://") && Tube.link(m.text) == null) { send(m.chat, "I can only play links to YouTube videos."); return; }
-        homie.fromAfar(shorten(m.text), q -> ask(m, q), s -> { try { send(m.chat, s); } catch (Exception e) { android.util.Log.w("Homie", "telegram reply: " + e.getMessage()); } });
+        job.acquire(240000);
+        homie.fromAfar(shorten(m.text), q -> ask(m, q), s -> {
+            try { send(m.chat, s); } catch (Exception e) { android.util.Log.w("Homie", "telegram reply: " + e.getMessage()); }
+            finally { try { job.release(); } catch (RuntimeException ignored) { } } // it may have run out by itself
+        });
     }
 
     private void stranger(Msg m) throws IOException, JSONException {
@@ -146,8 +170,11 @@ final class Bot {
             if (poll) waiting = c;
             try {
                 c.setConnectTimeout(15000); c.setReadTimeout(patience); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
-                try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                byte[] q = body.toString().getBytes(StandardCharsets.UTF_8); c.setFixedLengthStreamingMode(q.length); // sent now, not when we start to wait
+                try (OutputStream o = c.getOutputStream()) { o.write(q); }
+                if (poll && listen.isHeld()) listen.release();
                 code = c.getResponseCode();
+                if (poll) { listen.acquire(20000); heard = SystemClock.elapsedRealtime(); }
                 ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192];
                 try (InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream()) { for (int n; in != null && (n = in.read(buf)) > 0; ) b.write(buf, 0, n); }
                 text = new String(b.toByteArray(), StandardCharsets.UTF_8);
