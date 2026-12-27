@@ -117,6 +117,12 @@ public class LogicTest {
         for (String x : new String[]{"hi bro", "what is my name", "my name is ravi and i like prabhas", "i am feeling low today", "who is the hero in pushpa movie", "how many days in a week", "why is the sky blue"}) assertTrue(x, Words.talk(x));
         for (String x : new String[]{"play 1404", "suggest a movie for me", "what can i see here", "what should i watch", "no the older one", "sound penchu", "i want to watch pushpa", "who is on the screen"}) assertFalse(x, Words.talk(x));
     }
+    @Test public void remembering() {
+        java.util.List<String[]> past = java.util.List.of(new String[]{"App: tv. Just talking. Said: my name is ravi", "{}"}, new String[]{"play 1404", "{}"}, new String[]{"App: tv. Just talking. Said: what is my name", "{}"});
+        assertEquals(" They told you: my name is ravi.", Words.reminder("what is my name", past)); assertEquals("", Words.reminder("hi bro", past)); assertEquals("", Words.reminder("what is my name", java.util.List.of()));
+        assertEquals("Your name is Ravi.", Words.yours("what is my name", "My name is Ravi.")); assertEquals("Yes, your name is Ravi.", Words.yours("do you remember my name", "Yes, my name is Ravi.")); assertEquals("You like Prabhas!", Words.yours("which actor do i like", "I like Prabhas!"));
+        assertEquals("I don't know yet.", Words.yours("what is my name", "I don't know yet.")); assertEquals("My name is Homie.", Words.yours("what is your name", "My name is Homie."));
+    }
     @Test public void memory() throws Exception {
         java.util.List<String[]> l = new java.util.ArrayList<>();
         for (int i = 0; i < 57; i++) { l.add(new String[]{"" + i, "a"}); l = Talk.trim(l); assertTrue(l.size() <= 10); assertEquals("" + i, l.get(l.size() - 1)[0]); }

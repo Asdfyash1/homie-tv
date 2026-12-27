@@ -164,6 +164,26 @@ final class Words {
         return true;
     }
 
+    private static final String ASKS = "(?:what|who|whose|which|where|when|how|do you|did i|am i|tell me|can you tell)(?: .*)?";
+
+    /** For a question: what this person told about themselves before. The small model finds it better right beside the question. */
+    static String reminder(String said, List<String[]> past) {
+        if (!said.matches(ASKS)) return "";
+        List<String> l = new ArrayList<>();
+        for (String[] x : past) {
+            String s = x[0].substring(x[0].lastIndexOf("Said: ") < 0 ? 0 : x[0].lastIndexOf("Said: ") + 6);
+            if (s.matches("(?:.* )?(?:my|i|we|our|im|i'm)(?: .*)?") && !s.matches(ASKS)) l.add(s.length() > 80 ? s.substring(0, 80) : s);
+        }
+        return l.isEmpty() ? "" : " They told you: " + String.join("; ", l) + ".";
+    }
+
+    /** "What is my name?" "My name is Ravi." The model mixes up whose name it is; turn it round. */
+    static String yours(String said, String say) {
+        if (!said.matches(ASKS) || !(" " + said + " ").matches(".* (?:my|i) .*")) return say;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^((?:Yes|Yeah|Sure|Of course|No)[,!.] )?(My|my|I)( (?!don't|do not|can|can't|know|am|remember|think|will|would|have no|hear|see).*)$").matcher(say);
+        return m.matches() ? (m.group(1) == null ? "" : m.group(1)) + (m.group(2).equals("I") ? m.group(1) == null ? "You" : "you" : m.group(1) == null ? "Your" : "your") + m.group(3) : say;
+    }
+
     private static final Set<String> KEY = set("press click select choose pick hit tap button enter back home play pause stop resume start continue open forward rewind next previous prev skip cursor scroll move left right up down aapu aapandi aapey aagu venakki venakku mundu munduku nokku pettu ఆపు ఆపండి వెనక్కి ముందుకు హోమ్ ఓకే నొక్కు ప్లే పెట్టు");
 
     /** The model wants to press buttons although nothing said sounds like a button. */
