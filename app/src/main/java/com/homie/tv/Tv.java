@@ -86,6 +86,24 @@ final class Tv {
 
     String sh(String cmd) throws Exception { return sh(cmd, 15); }
 
+    /** A picture of the TV screen (PNG). */
+    synchronized byte[] picture() throws Exception {
+        connect();
+        // The pause keeps the line open until the last piece has been read.
+        AdbStream st = link.open("exec:screencap -p; sleep 1");
+        ExecutorService one = Executors.newSingleThreadExecutor();
+        try {
+            return one.submit(() -> {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                while (true) { o.write(st.read()); byte[] b = o.toByteArray(); if (whole(b)) return b; }
+            }).get(20, TimeUnit.SECONDS);
+        } catch (Exception e) { close(); throw new IOException("I couldn't look at the TV screen."); }
+        finally { one.shutdownNow(); try { st.close(); } catch (Exception ignored) { } }
+    }
+
+    /** A PNG ends with the letters IEND and four check bytes. */
+    static boolean whole(byte[] b) { int n = b.length - 8; return n > 0 && b[n] == 'I' && b[n + 1] == 'E' && b[n + 2] == 'N' && b[n + 3] == 'D'; }
+
     private String once(String cmd, int seconds) throws Exception {
         final String end = "__HOMIE_END__";
         AdbStream st = link.open("shell:" + cmd + "; echo " + end);

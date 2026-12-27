@@ -21,7 +21,7 @@ final class Pilot {
     }
     static final String CHANNELS = "disney=658\nzee telugu=1404\nzee telugu hd=1403\ngemini tv=1405";
 
-    private final Tv tv; private final Host host; private final SharedPreferences prefs;
+    private final Tv tv; private final Eyes eyes = new Eyes(); private final Host host; private final SharedPreferences prefs;
     volatile boolean stop;
 
     Pilot(Context c, Tv t, Host h) { tv = t; host = h; prefs = c.getSharedPreferences("s", 0); }
@@ -45,7 +45,7 @@ final class Pilot {
             case "pick": return s.optInt("n") < 0 ? "Pick the last one" : "Pick number " + s.optInt("n");
             case "volume": return "Volume " + s.optString("dir") + " " + s.optInt("by", 3);
             case "move": return "Move " + s.optString("dir") + " " + s.optInt("by", 1);
-            case "press": return "Press " + s.optString("key");
+            case "press": return Map.of("chup", "Next channel", "chdown", "Previous channel", "forward", "Skip forward", "rewind", "Skip back").getOrDefault(s.optString("key"), "Press " + s.optString("key"));
             case "select": return "Select " + s.optString("name");
             case "find": return "Look for " + s.optString("name");
             case "type": return "Type " + s.optString("text");
@@ -67,7 +67,7 @@ final class Pilot {
             case "mute": mute(true); break;
             case "unmute": mute(false); break;
             case "off": if (host.confirm("Turn the TV off?")) keys(223, 1); else throw new Stuck("Okay, I left the TV on."); break;
-            case "move": keys(Map.of("up", 19, "down", 20, "left", 21, "right", 22).get(s.getString("dir")), s.optInt("by", 1)); break;
+            case "move": slowly(Map.of("up", 19, "down", 20, "left", 21, "right", 22).get(s.getString("dir")), s.optInt("by", 1)); break;
             case "press": press(s.getString("key")); break;
             case "select": select(s.getString("name")); break;
             case "find": find(s.getString("name")); break;
@@ -84,15 +84,31 @@ final class Pilot {
         tv.sh(b.toString(), 30);
     }
 
+    /** One press at a time. Pressed all at once, the TV drops a repeated key: 1433 became 143. */
+    private void slowly(int... codes) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (int c : codes) b.append(b.length() == 0 ? "" : "; sleep 0.2; ").append("input keyevent ").append(c);
+        tv.sh(b.toString(), 40);
+    }
+
+    private void slowly(int code, int times) throws Exception { int[] c = new int[times]; Arrays.fill(c, code); slowly(c); }
+
     private void press(String k) throws Exception {
         if (k.equals("ok")) { Screen s = look(); guard(s, s.focus == null ? "" : s.focus.label); }
-        keys(Map.of("ok", 23, "back", 4, "home", 3, "play", 126, "pause", 127).get(k), 1);
+        keys(Map.of("ok", 23, "back", 4, "home", 3, "play", 126, "pause", 127, "chup", 166, "chdown", 167, "forward", 90, "rewind", 89).get(k), 1);
     }
 
     Screen look() throws Exception {
+        String f = front();
+        // These draw their own screen and describe nothing, so look at the picture.
+        if (f.equals(APPS.get("youtube")) || f.equals(APPS.get("netflix"))) return eyes.read(tv.picture());
         for (int i = 0; ; i++) {
             String x = tv.sh("rm -f /data/local/tmp/homie.xml; uiautomator dump /data/local/tmp/homie.xml >/dev/null 2>&1; cat /data/local/tmp/homie.xml 2>/dev/null; rm -f /data/local/tmp/homie.xml", 25);
-            if (x.contains("</hierarchy>") || i == 1) return Screen.parse(x);
+            if (x.contains("</hierarchy>") || i == 1) {
+                Screen s = Screen.parse(x);
+                for (Screen.Item n : s.items) if (!n.label.isEmpty()) return s;
+                return eyes.read(tv.picture());
+            }
             Thread.sleep(1200);
         }
     }
@@ -157,9 +173,7 @@ final class Pilot {
     private void digits(int n) throws Exception {
         String f = front();
         if (!f.equals(JIO) && !f.contains("ottnavigator")) launch(JIO);
-        StringBuilder b = new StringBuilder("input keyevent");
-        for (char c : String.valueOf(n).toCharArray()) b.append(' ').append(7 + c - '0');
-        tv.sh(b.toString());
+        slowly(String.valueOf(n).chars().map(c -> 7 + c - '0').toArray());
     }
 
     private void mute(boolean want) throws Exception {
@@ -183,7 +197,13 @@ final class Pilot {
         else tv.sh("am start -a android.search.action.GLOBAL_SEARCH --es query '" + q + "'");
         pause(5000);
         if (!play) return;
-        Screen s = look(); Screen.Item i = s.find(q);
+        Screen s = look();
+        if (f.equals(APPS.get("youtube"))) { // its best match comes first
+            if (s.focus == null || s.focus.b < s.h / 5) { keys(20, 1); pause(700); }
+            keys(23, 1); return;
+        }
+        if (s.seen) s.items.removeIf(x -> x.b < s.h / 5); // the search box repeats what was typed
+        Screen.Item i = s.find(q);
         if (i == null) throw new Stuck("I searched for " + q + ". Tell me which one to play.");
         choose(s, i);
     }
@@ -209,15 +229,17 @@ final class Pilot {
     }
 
     private void pick(int n) throws Exception {
-        Screen s = look(); Screen.Item i = s.nth(n);
+        Screen s = look(); Screen.Item i = s.seen ? null : s.nth(n);
         if (i != null) { choose(s, i); return; }
-        if (!s.items.isEmpty() || n < 0) throw new Stuck("I can't tell which one that is. Say its name.");
-        // Screens with no text: count from the item that is selected now.
-        keys(22, n - 1 == 0 ? 0 : n - 1); keys(23, 1);
+        if (!s.seen && !s.items.isEmpty() || n < 0) throw new Stuck("I can't tell which one that is. Say its name.");
+        // Screens read from a picture: count from the item that is selected now.
+        if (n > 1) slowly(22, n - 1);
+        pause(400); guard(s, ""); keys(23, 1);
     }
 
     private void choose(Screen s, Screen.Item i) throws Exception {
         guard(s, i.label);
+        if (s.seen) { walk(s, i); return; }
         tv.sh("input tap " + i.x() + " " + i.y());
         pause(1500);
         Screen now = look();
@@ -240,6 +262,27 @@ final class Pilot {
             if (moved != null) i = moved;
         }
         throw new Stuck("I couldn't reach " + i.label + ".");
+    }
+
+    /** Goes to something seen in the picture with the arrow keys, looking again after every move. */
+    private void walk(Screen s, Screen.Item i) throws Exception {
+        String name = i.label, was = "";
+        for (int n = 0, stuck = 0; n < 16; n++) {
+            Screen.Item f = s.focus;
+            if (f == null) throw new Stuck("I can see " + name + ", but not what is selected. Say move and OK.");
+            int under = s.h / 6; // titles sit just below their picture
+            boolean row = i.y() >= f.t - 12 && i.y() <= f.b + under, col = i.x() >= f.l - 12 && i.x() <= f.r + 12;
+            if (row && col) { keys(23, 1); return; }
+            if (row) slowly(i.x() > f.x() ? 22 : 21, Math.max(1, Math.min(4, Math.round(Math.abs(i.x() - f.x()) / (float) (f.r - f.l + 20)))));
+            else keys(i.y() > f.y() ? 20 : 19, 1);
+            pause(700);
+            s = look();
+            Screen.Item again = s.find(name); String now = s.all + (s.focus == null ? "" : s.focus.l + "," + s.focus.t);
+            stuck = again == null || now.equals(was) ? stuck + 1 : 0; was = now;
+            if (stuck > 2) break;
+            if (again != null) i = again;
+        }
+        throw new Stuck("I couldn't reach " + name + ".");
     }
 
     private void type(String text) throws Exception {

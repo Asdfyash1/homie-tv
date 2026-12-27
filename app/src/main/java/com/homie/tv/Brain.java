@@ -64,12 +64,22 @@ final class Brain {
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-            return steps(new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8)).getString("content"));
+            return sameNumber(cleaned, steps(new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8)).getString("content")));
         }
     }
 
+    /** If one number was said and the answer has a different one, the said number wins. */
+    static List<JSONObject> sameNumber(String said, List<JSONObject> steps) throws JSONException {
+        List<String> n = new ArrayList<>();
+        for (String w : said.split(" ")) if (w.matches("[0-9]{3,4}")) n.add(w);
+        List<JSONObject> c = new ArrayList<>();
+        for (JSONObject s : steps) if (s.has("number")) c.add(s);
+        if (n.size() == 1 && c.size() == 1) c.get(0).put("number", Integer.parseInt(n.get(0)));
+        return steps;
+    }
+
     private static final Set<String> DO = new HashSet<>(Arrays.asList("open channel play search pick volume mute unmute off move press ask select find type".split(" ")));
-    private static final Set<String> KEYS = new HashSet<>(Arrays.asList("ok back home play pause".split(" ")));
+    private static final Set<String> KEYS = new HashSet<>(Arrays.asList("ok back home play pause chup chdown forward rewind".split(" ")));
     private static final Set<String> DIRS = new HashSet<>(Arrays.asList("up down left right".split(" ")));
 
     /** Only known steps with sensible values get through; anything else rejects the whole answer. */

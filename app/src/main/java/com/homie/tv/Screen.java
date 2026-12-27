@@ -17,6 +17,7 @@ final class Screen {
     final List<Item> items = new ArrayList<>();
     Item focus;
     String all = "";
+    boolean seen; int h = 720; // seen: read from a picture
 
     static Screen parse(String xml) throws Exception {
         Screen s = new Screen();

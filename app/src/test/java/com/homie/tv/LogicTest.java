@@ -11,8 +11,8 @@ public class LogicTest {
         assertEquals("145", Words.clean("నూట నలభై ఐదు"));
     }
     @Test public void slips() {
-        assertEquals("play six five eight", Words.clean("Play six five a."));
-        assertEquals("one four zero four", Words.clean("one four zero for"));
+        assertEquals("play 658", Words.clean("Play six five a."));
+        assertEquals("1404", Words.clean("one four zero for"));
         assertEquals("open a movie", Words.clean("open a movie"));
         assertEquals("move right two times", Words.clean("move right two times"));
     }
@@ -25,6 +25,35 @@ public class LogicTest {
         for (String same : new String[]{"play the dark knight", "play drishyam", "play forest gump", "play pushpa in youtube", "sound tagginchu", "open sun nxt app", "move left two times", "play the secret", "select videos"})
             assertEquals(same, Words.clean(same));
     }
+    /** The model must see exactly the clean-up it was trained on (train/clean.py wrote this file). */
+    @Test public void sameAsTraining() throws Exception {
+        int n = 0;
+        for (String l : new String(getClass().getResourceAsStream("/parity.tsv").readAllBytes(), "UTF-8").split("\n")) {
+            String[] p = l.split("\t", -1); assertEquals(p[0], p[1], Words.clean(p[0])); n++;
+        }
+        assertTrue(n > 600);
+    }
+    @Test public void repeatedDigits() throws Exception {
+        assertEquals("1433", Words.clean("one four double three"));
+        assertEquals("1433", Words.clean("one four three three"));
+        assertEquals("move right two times", Words.clean("move right two times"));
+        assertEquals(1433, Brain.sameNumber("jio tv 1433 pettu", Brain.steps("[{\"do\":\"open\",\"app\":\"jiotv\"},{\"do\":\"channel\",\"number\":143}]")).get(1).getInt("number"));
+        assertEquals(1404, Brain.sameNumber("1404 or 658", Brain.steps("[{\"do\":\"channel\",\"number\":1404}]")).get(0).getInt("number"));
+    }
+    @Test public void seesTheSelectedTile() {
+        int w = 1280, h = 720; int[] px = new int[w * h];
+        assertNull(Eyes.focus(px, w, h));
+        for (int y = 200; y < 380; y++) for (int x = 100; x < 420; x++) { // a rounded white frame, 4 thick
+            boolean edge = y < 204 || y >= 376 || x < 104 || x >= 416, corner = (x < 110 || x >= 410) && (y < 210 || y >= 370);
+            px[y * w + x] = edge && !corner ? 0xFFFFFFFF : 0xFF336699;
+        }
+        for (int y = 220; y < 230; y++) for (int x = 600; x < 800; x++) px[y * w + x] = 0xFFFFFFFF; // white text-like bar
+        int[] f = Eyes.focus(px, w, h);
+        assertNotNull(f); assertEquals(100, f[0], 12); assertEquals(200, f[1], 4); assertEquals(420, f[2], 12); assertEquals(379, f[3], 4);
+        for (int y = 500; y < 700; y++) for (int x = 700; x < 1100; x++) px[y * w + x] = 0xFFFFFFFF; // a solid white button
+        assertEquals(700, Eyes.focus(px, w, h)[0], 12);
+    }
+    @Test public void wholePicture() { assertTrue(Tv.whole(new byte[]{1, 'I', 'E', 'N', 'D', 1, 2, 3, 4})); assertFalse(Tv.whole(new byte[]{1, 'I', 'E', 'N', 'D', 1})); }
     @Test public void googleGuesses() {
         assertEquals("open jio tv and play 658", Words.clean("Open Geo TV and play 6:58"));
         assertEquals("play 1404", Words.clean("play 1,404"));

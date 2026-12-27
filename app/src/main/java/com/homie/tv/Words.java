@@ -18,8 +18,8 @@ final class Words {
     }
 
     static String clean(String s) {
-        String t = s.toLowerCase(Locale.ROOT).replaceAll("[.,!?;:\"“”]", " ").trim().replaceAll("\\s+", " ");
-        return joinDigits(teluguDigits(digitSlips(spelling(t))));
+        String t = s.toLowerCase(Locale.ROOT).replace("\u200c", "").replaceAll("[.,!?;:\"“”\u200b-\u200d]", " ").trim().replaceAll("\\s+", " ");
+        return joinDigits(teluguDigits(englishDigits(digitSlips(spelling(t)))));
     }
 
     /** Speech often splits a channel number: "6:58" and "1,404" arrive as "6 58" and "1 404". */
@@ -83,6 +83,25 @@ final class Words {
             if (run >= 2 && run < 4 && endsHere && SLIP.containsKey(w[i])) { w[i] = SLIP.get(w[i]); run++; } else run = 0;
         }
         return String.join(" ", w);
+    }
+
+    private static final List<String> NAMES = Arrays.asList("zero one two three four five six seven eight nine".split(" "));
+
+    /** Three or four spoken digits in a row become a number: "one four double three" -> 1433. */
+    static String englishDigits(String s) {
+        List<String> out = new ArrayList<>(), run = new ArrayList<>();
+        for (String x : (s + " \n").split(" ")) {
+            if (DIGIT.contains(x)) { run.add(x); continue; }
+            StringBuilder n = new StringBuilder(); boolean twice = false;
+            for (String r : run) {
+                if (r.equals("double")) { twice = true; continue; }
+                int d = NAMES.indexOf(r); n.append(d); if (twice) n.append(d); twice = false;
+            }
+            if (n.length() > 2 && n.length() < 5 && !twice) out.add(n.toString()); else out.addAll(run);
+            run.clear();
+            if (!x.equals("\n")) out.add(x);
+        }
+        return String.join(" ", out);
     }
 
     static String teluguDigits(String s) {

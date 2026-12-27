@@ -11,12 +11,15 @@ import org.json.*;
 
 /** Ties it together: hear, understand, do. Lives as long as the app does. */
 final class Homie implements Pilot.Host {
-    interface View { void state(String s); void heard(String s); void line(String s, boolean bad); void level(float v); void ask(String q, java.util.function.Consumer<Boolean> done); }
+    interface View { void state(String s); void tv(String s, boolean ok); void hearing(String s); void heard(String s); void line(String s, boolean bad); void level(float v); void ask(String q, java.util.function.Consumer<Boolean> done); }
 
     private static Homie me;
     static synchronized Homie get(Context c) { if (me == null) me = new Homie(c.getApplicationContext()); return me; }
 
-    final Context ctx; final Tv tv; final Brain brain; final Ears ears; final Pilot pilot; final Google google; final Remote remote = new Remote();
+    final Context ctx; final Tv tv; final Brain brain; final Ears ears; final Pilot pilot; final Google google; final Remote remote = new Remote(); private final Wake wake;
+    /** What was said and done, oldest first: {kind, text}. Kinds: me, ok, bad. */
+    final LinkedList<String[]> story = new LinkedList<>();
+    volatile String now = "Waking up", tvState = "Looking for the TV"; volatile boolean tvOk;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextToSpeech voice; private boolean canSpeak;
@@ -24,14 +27,23 @@ final class Homie implements Pilot.Host {
     private Thread listening;
 
     private Homie(Context c) {
-        ctx = c; tv = new Tv(c); brain = new Brain(c); ears = new Ears(c); google = new Google(c); pilot = new Pilot(c, tv, this);
+        ctx = c; tv = new Tv(c); brain = new Brain(c); ears = new Ears(c); google = new Google(c); wake = new Wake(c); pilot = new Pilot(c, tv, this);
         voice = new TextToSpeech(c, s -> { canSpeak = s == TextToSpeech.SUCCESS; if (canSpeak) voice.setLanguage(new Locale("en", "IN")); });
         work.execute(() -> { try { state("Waking up"); brain.start(); state("Ready"); } catch (Exception e) { line(e.getMessage(), true); state("Not ready"); } });
     }
 
     private void show(java.util.function.Consumer<View> f) { ui.post(() -> { View v = view; if (v != null) f.accept(v); }); }
-    void state(String s) { show(v -> v.state(s)); }
-    void line(String s, boolean bad) { show(v -> v.line(s, bad)); }
+    void state(String s) { now = s; show(v -> v.state(s)); }
+    void line(String s, boolean bad) { keep(bad ? "bad" : "ok", s); show(v -> v.line(s, bad)); }
+    private void keep(String kind, String s) { synchronized (story) { story.add(new String[]{kind, s}); if (story.size() > 60) story.removeFirst(); } }
+
+    /** Finds the TV and says so at the top of the screen. */
+    void checkTv() {
+        new Thread(() -> {
+            try { tv.connect(); tvState = "TV connected"; tvOk = true; } catch (Exception e) { tvState = "TV not found"; tvOk = false; }
+            show(v -> v.tv(tvState, tvOk));
+        }).start();
+    }
     @Override public void say(String s) { line(s, false); }
     private void speak(String s) { if (canSpeak) voice.speak(s, TextToSpeech.QUEUE_FLUSH, null, "h"); }
 
@@ -47,7 +59,7 @@ final class Homie implements Pilot.Host {
         String c = Words.clean(said), w = Words.afterWake(said);
         String cmd = w == null ? c : w;
         if (cmd.isEmpty()) return;
-        show(v -> v.heard(cmd));
+        keep("me", cmd); show(v -> v.heard(cmd));
         busy = true;
         work.execute(() -> {
             long t = SystemClock.elapsedRealtime();
@@ -59,6 +71,7 @@ final class Homie implements Pilot.Host {
                 if (steps.isEmpty()) { line("That didn't sound like a TV command.", true); return; }
                 state("Working");
                 pilot.run(steps);
+                tvState = "TV connected"; tvOk = true; show(v -> v.tv(tvState, true));
                 line("Done", false);
             } catch (Exception e) {
                 String m = e.getMessage() == null ? "Something went wrong." : e.getMessage();
@@ -95,15 +108,13 @@ final class Homie implements Pilot.Host {
             AudioRecord mic = null;
             try {
                 do {
-                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand("", true); continue; }
+                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand(true); continue; }
                     if (busy || canSpeak && voice.isSpeaking()) { Thread.sleep(150); continue; }
                     if (mic == null) mic = Ears.mic();
-                    short[] pcm = ears.sentence(mic, 0, v -> show(x -> x.level(v)));
-                    if (pcm == null || busy) continue;
-                    String s = ears.write(pcm), after = s.isEmpty() ? null : Words.afterWake(s);
-                    if (after == null) continue;
+                    if (!wake.heard(mic, ears, v -> show(x -> x.level(v))) || busy) continue;
+                    android.util.Log.i("Homie", "wake word");
                     mic = close(mic);
-                    hearCommand(after, false);
+                    hearCommand(false);
                 } while (ears.run && handsFree || tapped);
             } catch (Exception e) { line(e.getMessage() == null ? "I can't use the microphone." : e.getMessage(), true); state("Ready"); }
             finally { close(mic); show(v -> v.level(0)); }
@@ -114,13 +125,13 @@ final class Homie implements Pilot.Host {
     private static AudioRecord close(AudioRecord m) { if (m != null) { try { m.stop(); } catch (IllegalStateException ignored) { } m.release(); } return null; }
 
     /** Google hears the command. Without Google, the small offline model does its best. */
-    private void hearCommand(String offlineGuess, boolean tappedMic) throws Exception {
+    private void hearCommand(boolean tappedMic) throws Exception {
         state("Listening");
         String said;
         // Tapped while another phone controls this one: that phone's microphone is the one near the user.
         if (tappedMic && remote.connected()) {
             try {
-                List<String> g = remote.listen(lang(), w -> show(v -> v.heard(w)), l -> show(v -> v.level(l)));
+                List<String> g = remote.listen(lang(), w -> show(v -> v.hearing(w)), l -> show(v -> v.level(l)));
                 said = Words.best(g);
                 android.util.Log.i("Homie", "remote " + lang() + " " + g + " -> " + said);
                 show(v -> v.level(0));
@@ -130,17 +141,14 @@ final class Homie implements Pilot.Host {
             catch (Remote.Gone e) { android.util.Log.w("Homie", "remote gone, using this phone's mic"); }
         }
         try {
-            List<String> g = google.listen(lang(), w -> show(v -> v.heard(w)), l -> show(v -> v.level(l)));
+            List<String> g = google.listen(lang(), w -> show(v -> v.hearing(w)), l -> show(v -> v.level(l)));
             said = Words.best(g);
             android.util.Log.i("Homie", "google " + lang() + " " + g + " -> " + said);
         } catch (Google.Away e) {
             android.util.Log.w("Homie", "google away: " + e.getMessage());
             line(e.getMessage() + " Using the offline one.", true);
-            said = offlineGuess;
-            if (said.isEmpty()) {
-                AudioRecord m = Ears.mic();
-                try { short[] pcm = ears.sentence(m, 7000, v -> show(x -> x.level(v))); state("Understanding"); said = pcm == null ? "" : ears.write(pcm); } finally { close(m); }
-            }
+            AudioRecord m = Ears.mic();
+            try { short[] pcm = ears.sentence(m, 7000, v -> show(x -> x.level(v))); state("Understanding"); said = pcm == null ? "" : ears.write(pcm); } finally { close(m); }
         }
         show(v -> v.level(0));
         if (said.trim().isEmpty()) { line("I didn't hear anything.", true); rest(); } else command(said);
@@ -151,6 +159,12 @@ final class Homie implements Pilot.Host {
         work.execute(() -> {
             try {
                 File w = new File(ctx.getExternalFilesDir(null), "test.wav");
+                File hey = new File(ctx.getExternalFilesDir(null), "hey.wav"), pic = new File(ctx.getExternalFilesDir(null), "screen.png");
+                if (hey.exists()) { long t = SystemClock.elapsedRealtime(); boolean h = wake.inWav(java.nio.file.Files.readAllBytes(hey.toPath())); android.util.Log.i("Homie", "TEST wake " + h + " ms " + (SystemClock.elapsedRealtime() - t)); }
+                if (pic.exists()) {
+                    long t = SystemClock.elapsedRealtime(); Screen s = new Eyes().read(java.nio.file.Files.readAllBytes(pic.toPath()));
+                    android.util.Log.i("Homie", "TEST eyes ms " + (SystemClock.elapsedRealtime() - t) + " focus " + (s.focus == null ? "none" : s.focus.l + "," + s.focus.t + "," + s.focus.r + "," + s.focus.b) + " | " + s.all.replace('\n', '|'));
+                }
                 if (w.exists()) { long t = SystemClock.elapsedRealtime(); String s = ears.hear(w); android.util.Log.i("Homie", "TEST heard ms " + (SystemClock.elapsedRealtime() - t) + " " + s); }
                 for (String c : text.split("\\|")) { long t = SystemClock.elapsedRealtime(); android.util.Log.i("Homie", "TEST " + c + " => " + brain.think(Words.clean(c)) + " ms " + (SystemClock.elapsedRealtime() - t)); }
             } catch (Exception e) { android.util.Log.e("Homie", "TEST failed", e); }
