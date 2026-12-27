@@ -52,6 +52,7 @@ final class Pilot {
             case "press": return Map.of("chup", "Next channel", "chdown", "Previous channel", "forward", "Skip forward", "rewind", "Skip back").getOrDefault(s.optString("key"), "Press " + s.optString("key"));
             case "select": return "Select " + s.optString("name");
             case "another": return "Another one";
+            case "skip": return "Skip";
             case "find": return "Look for " + s.optString("name");
             case "type": return "Type " + s.optString("text");
             case "mute": return "Mute";
@@ -74,8 +75,9 @@ final class Pilot {
             case "off": if (host.confirm("Turn the TV off?")) keys(223, 1); else throw new Stuck("Okay, I left the TV on."); break;
             case "move": slowly(Map.of("up", 19, "down", 20, "left", 21, "right", 22).get(s.getString("dir")), s.optInt("by", 1)); break;
             case "press": press(s.getString("key")); break;
-            case "select": select(s.getString("name")); break;
+            case "select": if (Words.key(s.getString("name")).matches("skip( the)?( ads?)?( button)?")) skip(true); else select(s.getString("name")); break;
             case "another": another(); break;
+            case "skip": skip(s.optBoolean("ad")); break;
             case "find": find(s.getString("name")); break;
             case "type": type(s.getString("text")); break;
             default: throw new Stuck("Which one do you mean?");
@@ -216,6 +218,24 @@ final class Pilot {
     }
 
     private List<Tube.Video> found = new ArrayList<>();
+
+    /** Presses an advert's Skip button: goes to it, checks that it is the selected one, then OK. ad: they said it is an advert; otherwise skip forward when there is none. */
+    private void skip(boolean ad) throws Exception {
+        if (!front().equals(APPS.get("youtube"))) { if (ad) select("skip"); else keys(90, 1); return; }
+        boolean pressed = false; int gone = 0;
+        for (int n = 0; n < 14; n++) {
+            Screen s = look(); Screen.Item b = s.skip();
+            if (b == null) {
+                boolean advert = Words.key(s.all).contains("sponsored");
+                if (pressed && !advert) return;
+                if (!advert && ++gone > 1) { if (ad) throw new Stuck("I don't see a Skip button now."); keys(90, 1); return; }
+                pause(700); continue; // the button may still be coming
+            }
+            gone = 0;
+            if (b.lit) { keys(23, 1); pressed = true; pause(1200); } else { keys(22, 1); pause(400); } // Skip is the last button on the right
+        }
+        throw new Stuck("YouTube isn't letting me skip this one yet.");
+    }
 
     private void another() throws Exception {
         if (found.isEmpty() || !front().equals(APPS.get("youtube"))) throw new Stuck("Another what? Tell me a name.");

@@ -70,6 +70,14 @@ public class LogicTest {
         for (String s : new String[]{"play doraemon", "volume up", "1433", "play the second season of friends", "play", "play one", "turn it down", "open youtube", "okay", "play 658"}) assertEquals(s, "-", q(s));
         assertTrue(Words.bye("okay bye homie")); assertTrue(Words.bye("that's all")); assertFalse(Words.bye("play bye bye song")); assertTrue(Words.nod("okay")); assertFalse(Words.nod("okay play it"));
     }
+    @Test public void skipping() {
+        for (String x : new String[]{"skip", "skip that", "click skip", "okay skip it"}) assertEquals(x, "skip 1", q(x));
+        for (String x : new String[]{"skip the ad", "skip button", "click skip but on the screen", "click skippard on the screen", "skip ad", "press the skip button", "close the ad", "ad skip chey"}) assertEquals(x, "skip ad 1", q(x));
+        assertEquals("press ok 1", q("click ok"));
+        for (String x : new String[]{"skip 30 seconds", "skip to the end", "play skip marley", "add friends"}) assertEquals(x, "-", q(x));
+        assertEquals("skip button", Words.best(java.util.Arrays.asList("philips ke button", "philips ki button", "skip button")));
+        Screen s = new Screen(); s.items.add(at("Skip 90+", 1112, 640)); assertNotNull(s.skip()); s.items.clear(); s.items.add(at("Skipping school vlog", 100, 600)); assertNull(s.skip());
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));

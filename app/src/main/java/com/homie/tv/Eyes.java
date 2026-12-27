@@ -26,6 +26,7 @@ final class Eyes {
         s.all = all.toString();
         int w = b.getWidth(), h = b.getHeight(); int[] px = new int[w * h];
         b.getPixels(px, 0, w, 0, 0, w, h);
+        for (Screen.Item i : s.items) i.lit = lit(px, w, h, i.l, i.t, i.r, i.b);
         int[] f = focus(px, w, h);
         if (f != null) { s.focus = new Screen.Item(); s.focus.label = ""; s.focus.l = f[0]; s.focus.t = f[1]; s.focus.r = f[2]; s.focus.b = f[3]; }
         return s;
@@ -36,6 +37,13 @@ final class Eyes {
         Screen.Item i = new Screen.Item();
         i.label = label.trim(); i.l = r.left; i.t = r.top; i.r = r.right; i.b = r.bottom; i.clickable = true;
         s.items.add(i);
+    }
+
+    /** Dark words on a white button? Looks at the start of the words, as a counter may follow in its own colour. */
+    static boolean lit(int[] px, int w, int h, int l, int t, int r, int b) {
+        int hit = 0, all = 0; r = Math.min(r, l + (b - t) * 2);
+        for (int y = Math.max(0, t); y < Math.min(h, b); y++) for (int x = Math.max(0, l); x < Math.min(w, r); x++) { int p = px[y * w + x]; all++; if ((p >> 16 & 255) > 200 && (p >> 8 & 255) > 200 && (p & 255) > 200) hit++; }
+        return all > 0 && hit > all * .5;
     }
 
     private static boolean white(int p) { return (p >> 16 & 255) > 225 && (p >> 8 & 255) > 225 && (p & 255) > 225; }

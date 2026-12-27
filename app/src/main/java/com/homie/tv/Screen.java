@@ -10,7 +10,7 @@ import org.w3c.dom.*;
 /** What is on the TV right now, read as text. */
 final class Screen {
     static final class Item {
-        String label; int l, t, r, b; boolean focused, clickable;
+        String label; int l, t, r, b; boolean focused, clickable, lit; // lit: on a white background, which is how YouTube marks the selected button
         int x() { return (l + r) / 2; }
         int y() { return (t + b) / 2; }
     }
@@ -97,6 +97,9 @@ final class Screen {
         int k = n < 0 ? use.size() - 1 : n - 1;
         return k >= 0 && k < use.size() ? use.get(k) : null;
     }
+
+    /** The Skip button of an advert, or null. */
+    Item skip() { for (Item i : items) if (i.t > h / 2 && Words.key(i.label).matches("skip( ads?)?( [0-9l]+.*)?")) return i; return null; }
 
     /** The digits in JioTV's "Channel" box at the right of the screen, or null when it isn't open. */
     String channelBox() {

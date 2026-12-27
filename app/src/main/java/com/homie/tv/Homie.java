@@ -87,7 +87,7 @@ final class Homie implements Pilot.Host {
         String[] q = Words.quick(cmd);
         if (q == null) return null;
         JSONObject o = new JSONObject().put("do", q[0]); int n = Integer.parseInt(q[2]);
-        if (q[0].equals("press")) o.put("key", q[1]); else if (q[0].equals("move")) o.put("dir", q[1]).put("by", n); else if (q[0].equals("pick")) o.put("n", n);
+        if (q[0].equals("press")) o.put("key", q[1]); else if (q[0].equals("move")) o.put("dir", q[1]).put("by", n); else if (q[0].equals("pick")) o.put("n", n); else if (q[0].equals("skip")) o.put("ad", q[1].equals("ad"));
         return new ArrayList<>(List.of(o));
     }
 
@@ -256,7 +256,7 @@ final class Homie implements Pilot.Host {
                 if (hey.exists()) { long t = SystemClock.elapsedRealtime(); boolean h = wake.inWav(java.nio.file.Files.readAllBytes(hey.toPath())); android.util.Log.i("Homie", "TEST wake " + h + " ms " + (SystemClock.elapsedRealtime() - t)); }
                 if (pic.exists()) {
                     long t = SystemClock.elapsedRealtime(); Screen s = new Eyes().read(java.nio.file.Files.readAllBytes(pic.toPath()));
-                    android.util.Log.i("Homie", "TEST eyes ms " + (SystemClock.elapsedRealtime() - t) + " focus " + "box " + s.channelBox() + " " + (s.focus == null ? "none" : s.focus.l + "," + s.focus.t + "," + s.focus.r + "," + s.focus.b) + " | " + s.all.replace('\n', '|'));
+                    android.util.Log.i("Homie", "TEST eyes ms " + (SystemClock.elapsedRealtime() - t) + " skip " + (s.skip() == null ? "none" : s.skip().label + (s.skip().lit ? " selected" : " not selected")) + " focus " + "box " + s.channelBox() + " " + (s.focus == null ? "none" : s.focus.l + "," + s.focus.t + "," + s.focus.r + "," + s.focus.b) + " | " + s.all.replace('\n', '|'));
                 }
                 if (w.exists()) { long t = SystemClock.elapsedRealtime(); String s = ears.hear(w); android.util.Log.i("Homie", "TEST heard ms " + (SystemClock.elapsedRealtime() - t) + " " + s); }
                 if (text.startsWith("?")) { // the smart model alone; nothing reaches the TV

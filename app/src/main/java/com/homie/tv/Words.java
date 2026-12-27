@@ -33,7 +33,7 @@ final class Words {
         return String.join(" ", out);
     }
 
-    private static final Set<String> COMMON = new HashSet<>(Arrays.asList(("open play channel search volume sound mute unmute netflix youtube hotstar jio tv ott navigator prime home back select next last first second third movie song songs enter type number up down left right scroll pause stop increase decrease reduce settings disney zee telugu gemini app "
+    private static final Set<String> COMMON = new HashSet<>(Arrays.asList(("skip button click ad ads open play channel search volume sound mute unmute netflix youtube hotstar jio tv ott navigator prime home back select next last first second third movie song songs enter type number up down left right scroll pause stop increase decrease reduce settings disney zee telugu gemini app "
             + "pettu chey cheyi cheyyi penchu tagginchu marchu vellu ఓపెన్ పెట్టు చెయ్యి చేయి పెంచు తగ్గించు మార్చు వెళ్ళు వెతుకు ప్లే ఛానల్ టీవీ జియో సౌండ్ వాల్యూమ్ నెట్ఫ్లిక్స్ యూట్యూబ్ సినిమా పాట పాటలు").split(" ")));
 
     /** Google's guesses come best first; one further down wins only if it looks clearly more like a TV command. */
@@ -161,8 +161,11 @@ final class Words {
     static String[] quick(String cleaned) {
         String[] w = cleaned.split(" ");
         if (cleaned.matches("(please |ok |okay )?(go )?back")) return new String[]{"press", "back", "1"};
-        if (cleaned.matches("(ok |okay |yes |yeah )?(play|open|select|choose|pick|press)? ?(that|this|this one|that one|it|select|adi|idi)( only| one)?( pettu)?")) return new String[]{"press", "ok", "1"};
+        if (cleaned.matches("(ok |okay |yes |yeah )?(play|open|select|choose|pick|press|click|hit|tap)? ?(on )?(that|this|this one|that one|it|select|adi|idi)( only| one)?( pettu)?")) return new String[]{"press", "ok", "1"};
         if (cleaned.matches("(no |not this |not that |play |show |put )*(another|another one|another video|different one|not this one|not this|something else|change the video|inkokati|inkoti|ఇంకోటి|ఇంకొకటి)( pettu| please| పెట్టు)?")) return new String[]{"another", "", "1"};
+        if (cleaned.matches("(please |ok |okay |can you |just )*(click |press |hit |tap |select |push )?(on )?(the )?skip\\w*( it| that| this)?( now| please| chey| cheyi| cheyyi)?")) return new String[]{"skip", "", "1"};
+        if (cleaned.matches("(please |ok |okay |can you |just )*(click |press |hit |tap |select |push |close |stop |remove )*(on )?(the |this |that )?(skip\\w*|ad|ads)( the| this| that| on| in)*( ad| ads| add| but| button| screen)+( on| in| the| a| screen| please| now| chey| cheyi| cheyyi)*|(ad|ads|add) skip( chey| cheyi| cheyyi)?|యాడ్ స్కిప్.*|స్కిప్.*|(close|remove|stop) (the |this )?(ad|ads)")) return new String[]{"skip", "ad", "1"};
+        if (cleaned.matches("(click|press|hit|tap|push) (on )?(the )?(ok|okay)( button)?")) return new String[]{"press", "ok", "1"};
         String way = null; int by = 0, times = 0; boolean fits = true;
         for (String x : w) {
             int d = NAMES.indexOf(x);
