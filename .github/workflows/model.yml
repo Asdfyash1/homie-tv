@@ -5,14 +5,14 @@ jobs:
   model:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env: { LLAMA: b13688, GH_TOKEN: '${{ github.token }}', TAG: model-round2 }
+    env: { LLAMA: b13688, GH_TOKEN: '${{ github.token }}', TAG: model-round3 }
     steps:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: |
           pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -q "transformers==5.24.1" "peft==0.22.0" accelerate gguf sentencepiece pillow
-          gh release download $TAG -R $GITHUB_REPOSITORY -p 'tv_model_*.zip' -O a.zip && unzip -q a.zip -d lora
+          gh release download $TAG -R $GITHUB_REPOSITORY -p tv_model_round3.zip -O a.zip && unzip -q a.zip -d lora
           git clone -q --depth 1 -b $LLAMA https://github.com/ggml-org/llama.cpp
           mkdir bin && curl -fsSL https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-ubuntu-x64.tar.gz | tar xz -C bin --strip-components=1
       - name: Merge and shrink
