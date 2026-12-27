@@ -87,7 +87,7 @@ Tap the mic, or say **"Hey Homie"**. Allow the microphone when asked.
 - "Hey Homie" is weak from across a room.
 - Reading the screen works for Latin letters, not Telugu script yet.
 - The YouTube lookup uses an unofficial address that YouTube could change.
-- Without internet it can't take voice commands, unless you add the optional offline speech model yourself.
+- Without internet a small offline speech model takes over. It hears less well than Google's.
 
 ## How it works
 
@@ -109,6 +109,6 @@ The app is built with GitHub Actions: fork the repo, add the secrets `KEYSTORE_B
 
 ## Built with
 
-[llama.cpp](https://github.com/ggml-org/llama.cpp), [Qwen3.5](https://huggingface.co/Qwen), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Cactus](https://github.com/cactus-compute/cactus), [Shruti](https://huggingface.co/udgamlabs/Shruti), [ML Kit](https://developers.google.com/ml-kit), [adblib](https://github.com/tananaev/adblib).
+[llama.cpp](https://github.com/ggml-org/llama.cpp), [Qwen3.5](https://huggingface.co/Qwen), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Cactus](https://github.com/cactus-compute/cactus), [Shruti Telugu](https://huggingface.co/udgamlabs/shruti-telugu), [ML Kit](https://developers.google.com/ml-kit), [adblib](https://github.com/tananaev/adblib).
 
 Homie TV is not affiliated with Google, YouTube, JioTV or any TV maker.

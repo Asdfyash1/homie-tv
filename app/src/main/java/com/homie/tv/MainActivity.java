@@ -90,7 +90,10 @@ public final class MainActivity extends Activity implements Homie.View {
 
     @Override protected void onResume() {
         super.onResume(); homie.view = this;
-        if (!homie.handsFree && getSharedPreferences("s", 0).getBoolean("free", true) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { startForegroundService(new Intent(this, HomieService.class)); free(true); }
+        if (Models.missing(this) > 0 && !homie.fetching) new AlertDialog.Builder(this).setTitle("Download Homie's models?")
+                .setMessage(String.format(Locale.US, "Homie understands you on this phone, so it needs %.2f GB once. Use Wi-Fi and keep Homie open. If it stops, it carries on next time.", Models.missing(this) / 1e9))
+                .setPositiveButton("Download", (d, w) -> { getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); homie.fetchModels(); }).setNegativeButton("Later", null).show();
+        if (!homie.handsFree && Models.missing(this) == 0 && getSharedPreferences("s", 0).getBoolean("free", true) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { startForegroundService(new Intent(this, HomieService.class)); free(true); }
         else free(homie.handsFree); state(homie.now); tv(homie.tvState, homie.tvOk);
         log.removeAllViews();
         synchronized (homie.story) { for (String[] s : homie.story) row(s[0], s[1]); }

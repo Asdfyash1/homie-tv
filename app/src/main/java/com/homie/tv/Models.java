@@ -11,7 +11,8 @@ final class Models {
     // name, size, sha256, address
     static final String[][] ALL = {
             {"tv.gguf", "811846624", "2405f4ccdb5be53dbcc11f0e9d51db6eaa3368462bd8e063a04ce294b9c1aa50", "https://github.com/Asdfyash1/homie-tv/releases/download/model-round3/tv.gguf"},
-            {"smart.gguf", "1214873856", "cd70221bebaee0503e0f6717e174250cd7825aa88438b3aabec9ad55731d9bb1", "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_0.gguf"}};
+            {"smart.gguf", "1214873856", "cd70221bebaee0503e0f6717e174250cd7825aa88438b3aabec9ad55731d9bb1", "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_0.gguf"},
+            {"shruti.cact", "29742633", "197166720f32163bc2102ebf9dc0374d51ec9928175649071da92d943cca0d9e", "https://huggingface.co/udgamlabs/shruti-telugu/resolve/main/shruti-telugu.cact"}};
 
     /** Bytes still to download; 0 when everything is here. */
     static long missing(Context c) {
