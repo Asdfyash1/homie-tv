@@ -4,6 +4,14 @@ Talk to your Android TV from your phone, like a phone call. Say "Hey Homie", the
 
 The models that understand you run on the phone itself.
 
+<p>
+  <img src="pictures/home.png" width="250" alt="Homie's main screen: a remote, the mic button and the Hey Homie switch">
+  <img src="pictures/call.png" width="250" alt="In a call: a red button and the words Go on, I'm listening">
+  <img src="pictures/type.png" width="250" alt="Typing a command instead of speaking">
+</p>
+
+*The main screen, in a call, and typing a command.*
+
 ## What you need
 
 - **A phone** with Android 9 or newer, a 64-bit ARM chip, and about 2.5 GB of free space. 6 GB of memory or more is a good idea. It was built and tested on a Xiaomi Mi 10.
@@ -101,7 +109,32 @@ Tap the mic, or say **"Hey Homie"**. Allow the microphone when asked.
                                  Qwen3.5-2B
 ```
 
-On our own 199 test sentences the command model gets 185 right, and 60 of the 63 messiest ones.
+## The models
+
+| Job | Model | Size | Runs on |
+|---|---|---|---|
+| Turns your words into TV steps | **Homie command model**: [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), trained for this app, Q8_0 GGUF | 812 MB | Phone |
+| Questions, "play something", finding another way when stuck | [Qwen3.5-2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF), Q4_0 GGUF, not trained further | 1.2 GB | Phone |
+| Hears "Hey Homie" | [sherpa-onnx keyword spotter](https://github.com/k2-fsa/sherpa-onnx), zh-en 3M zipformer | In the app | Phone |
+| Speech to text | The phone's speech service, usually Google's | - | Google |
+| Speech to text without internet | [Shruti Telugu](https://huggingface.co/udgamlabs/shruti-telugu) | 30 MB | Phone |
+| Reads the TV screen | [ML Kit text recognition](https://developers.google.com/ml-kit/vision/text-recognition/v2), Latin letters | In the app | Phone |
+
+**Speed on a Mi 10:** about 1 to 2 seconds to understand a normal command, about 3 seconds for the bigger model once it is loaded. Short replies like "left" or "second one" need no model at all.
+
+**How the command model was trained:** a LoRA on Qwen3.5-0.8B, in several rounds on a free Google Colab GPU. The last round used 15,500 made-up commands in English, Telugu and a mix, with spelling mistakes and speech-to-text errors. The scripts in `train/` make those sentences. It answers in small steps like this:
+
+```
+"open jio tv and play 1433"  ->  [{"do":"open","app":"jiotv"}, {"do":"channel","number":1433}]
+```
+
+**How good it is**, on our own test sentences:
+
+| Test | Before the last round | Now |
+|---|---|---|
+| Round 1 commands | 90 of 95 | 88 of 95 |
+| Round 2 commands | 37 of 41 | 37 of 41 |
+| Very messy commands | 28 of 63 | 60 of 63 |
 
 ## Build it yourself
 
@@ -112,3 +145,7 @@ The app is built with GitHub Actions: fork the repo, add the secrets `KEYSTORE_B
 [llama.cpp](https://github.com/ggml-org/llama.cpp), [Qwen3.5](https://huggingface.co/Qwen), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Cactus](https://github.com/cactus-compute/cactus), [Shruti Telugu](https://huggingface.co/udgamlabs/shruti-telugu), [ML Kit](https://developers.google.com/ml-kit), [adblib](https://github.com/tananaev/adblib).
 
 Homie TV is not affiliated with Google, YouTube, JioTV or any TV maker.
+
+## Licence
+
+[Apache 2.0](LICENSE). The models and libraries keep their own licences.
