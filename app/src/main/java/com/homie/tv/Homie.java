@@ -68,7 +68,7 @@ final class Homie implements Pilot.Host {
             long t = SystemClock.elapsedRealtime();
             try {
                 state("Thinking");
-                boolean smarter = smart.here(), ponder = smarter && Words.ponder(cmd);
+                boolean smarter = smart.here(), ponder = smarter && Words.ponder(cmd); pilot.any = Words.anything(cmd);
                 List<JSONObject> steps = null;
                 if (!ponder) try { steps = brain.think(cmd); } catch (JSONException e) { if (!smarter) throw new Pilot.Stuck("I didn't get that. Say it another way."); }
                 boolean chat = steps != null && steps.isEmpty();

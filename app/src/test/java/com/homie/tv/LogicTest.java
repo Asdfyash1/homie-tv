@@ -54,6 +54,14 @@ public class LogicTest {
         assertEquals(700, Eyes.focus(px, w, h)[0], 12);
     }
     @Test public void wholePicture() { assertTrue(Tv.whole(new byte[]{1, 'I', 'E', 'N', 'D', 1, 2, 3, 4})); assertFalse(Tv.whole(new byte[]{1, 'I', 'E', 'N', 'D', 1})); }
+    private static String video(String id, String title, String len) { return "{\"videoRenderer\":{\"videoId\":\"" + id + "\",\"title\":{\"runs\":[{\"text\":\"" + title + "\"}]},\"lengthText\":{\"simpleText\":\"" + len + "\"}}}"; }
+    @Test public void skipsAdverts() throws Exception {
+        java.util.List<Tube.Video> l = Tube.videos(new org.json.JSONObject("{\"c\":[{\"adSlotRenderer\":{\"x\":" + video("AAAAAAAAAAA", "Vikram full movie app", "2:00:00") + "}}," + video("BBBBBBBBBBB", "Vikram trailer", "2:10") + "," + video("CCCCCCCCCCC", "Vikram Telugu Full Movie HD", "2:46:55") + "]}"));
+        assertEquals(2, l.size()); assertEquals(10015, l.get(1).seconds);
+        assertEquals("CCCCCCCCCCC", Tube.best(l, "Vikram full movie", false).id); assertEquals("CCCCCCCCCCC", Tube.best(l, "some movie", true).id);
+        assertNull(Tube.best(new java.util.ArrayList<>(), "x", false));
+        assertTrue(Words.anything("play something in youtube")); assertFalse(Words.anything("play doraemon"));
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));

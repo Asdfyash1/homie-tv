@@ -24,7 +24,7 @@ final class Pilot {
     static final String CHANNELS = "disney=658\nzee telugu=1404\nzee telugu hd=1403\ngemini tv=1405";
 
     private final Tv tv; private final Eyes eyes = new Eyes(); private final Host host; private final SharedPreferences prefs;
-    volatile boolean stop;
+    volatile boolean stop, any; // any: they left the choice to Homie
 
     Pilot(Context c, Tv t, Host h) { tv = t; host = h; prefs = c.getSharedPreferences("s", 0); }
 
@@ -207,7 +207,20 @@ final class Pilot {
     /** "Play Zee Telugu" means the channel, unless a video app is open. */
     private void play(String title) throws Exception {
         String f = front(); Integer n = number(title);
-        if (n != null && !f.equals(APPS.get("youtube")) && !f.equals(APPS.get("netflix"))) digits(n); else search(title, true);
+        if (n != null && !f.equals(APPS.get("youtube")) && !f.equals(APPS.get("netflix"))) digits(n);
+        else if (!f.equals(APPS.get("youtube")) || !watch(title)) search(title, true);
+    }
+
+    /** Opens the right video itself, so an advert in the results can't be picked. False: YouTube couldn't be asked. */
+    private boolean watch(String title) throws Exception {
+        Tube.Video v;
+        try { v = Tube.best(Tube.search(title), title, any); } catch (Exception e) { android.util.Log.w("Homie", "youtube: " + e); return false; }
+        if (v == null) return false;
+        if (stop) throw new Stuck("Stopped.");
+        android.util.Log.i("Homie", "youtube " + title + " -> " + v.id + " " + v.title);
+        host.say(v.title);
+        tv.sh("am start -a android.intent.action.VIEW -d 'https://www.youtube.com/watch?v=" + v.id + "' " + APPS.get("youtube"));
+        return true;
     }
 
     private void search(String what, boolean play) throws Exception {
@@ -219,10 +232,7 @@ final class Pilot {
         pause(5000);
         if (!play) return;
         Screen s = look();
-        if (f.equals(APPS.get("youtube"))) { // its best match comes first
-            if (s.focus == null || s.focus.b < s.h / 5) { keys(20, 1); pause(700); }
-            keys(23, 1); return;
-        }
+        s.items.removeIf(x -> x.label.matches("(?is).*\\b(sponsored|advertisement)\\b.*"));
         if (s.seen) s.items.removeIf(x -> x.b < s.h / 5); // the search box repeats what was typed
         Screen.Item i = s.find(q);
         if (i == null) throw new Lost("I searched for " + q + ". Tell me which one to play.");

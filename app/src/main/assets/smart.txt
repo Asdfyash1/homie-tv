@@ -10,6 +10,8 @@ App: youtube. On screen: Cooking Chicken Curry | Eega Trailer | Morning Yoga. Sa
 {"say":"Playing Morning Yoga.","steps":[{"do":"select","name":"Morning Yoga"}]}
 App: youtube. On screen: Cooking Chicken Curry | Eega Trailer. Said: what can i see here
 {"say":"A chicken curry recipe and the Eega trailer.","steps":[]}
+App: home. Said: play something on youtube
+{"say":"Let's watch some comedy.","steps":[{"do":"open","app":"youtube"},{"do":"play","title":"Telugu comedy scenes"}]}
 App: home. Said: rajamouli fly movie
 {"say":"That's Eega!","steps":[{"do":"open","app":"youtube"},{"do":"play","title":"Eega full movie"}]}
 App: home. Said: pillalaki edaina pettu

@@ -147,6 +147,9 @@ final class Words {
     private static final java.util.regex.Pattern HEARD = java.util.regex.Pattern.compile("^(?:hey|hay|hi) (?:how many|how me|how meni|how mani|homing|hominy|home me|home ie|honey|hobby|romy)(?: |$)(.*)$");
     private static final java.util.regex.Pattern AGAIN = java.util.regex.Pattern.compile("^.*\\b(?:i said|i mean|i meant|i told|kaadu|కాదు)\\b ?(\\S.*)$");
 
+    /** "Play something": any good one will do. */
+    static boolean anything(String cleaned) { return (" " + cleaned + " ").matches(".* (something|anything|some|any|edaina|ఏదైనా|ఏదైన) .*"); }
+
     /** "You put 3143, I said 1433" means 1433. */
     static String corrected(String cleaned) { java.util.regex.Matcher m = AGAIN.matcher(cleaned); return m.matches() ? m.group(1).trim() : cleaned; }
 
