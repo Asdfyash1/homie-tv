@@ -78,6 +78,12 @@ public class LogicTest {
         assertEquals("skip button", Words.best(java.util.Arrays.asList("philips ke button", "philips ki button", "skip button")));
         Screen s = new Screen(); s.items.add(at("Skip 90+", 1112, 640)); assertNotNull(s.skip()); s.items.clear(); s.items.add(at("Skipping school vlog", 100, 600)); assertNull(s.skip());
     }
+    @Test public void whiteButtons() {
+        int w = 100, h = 60; int[] px = new int[w * h];
+        for (int y = 10; y < 30; y++) for (int x = 10; x < 50; x++) px[y * w + x] = (x + y) % 5 == 0 ? 0xff101010 : 0xfff5f5f5;
+        assertTrue(Eyes.lit(px, w, h, 15, 12, 45, 28)); assertFalse(Eyes.lit(px, w, h, 60, 12, 90, 28));
+        assertTrue(Eyes.share(px, w, new int[]{10, 10, 50, 30}) > .55); assertEquals(0, Eyes.share(px, w, new int[]{55, 10, 95, 30}), 0);
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));

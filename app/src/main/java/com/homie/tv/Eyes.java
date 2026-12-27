@@ -29,7 +29,20 @@ final class Eyes {
         for (Screen.Item i : s.items) i.lit = lit(px, w, h, i.l, i.t, i.r, i.b);
         int[] f = focus(px, w, h);
         if (f != null) { s.focus = new Screen.Item(); s.focus.label = ""; s.focus.l = f[0]; s.focus.t = f[1]; s.focus.r = f[2]; s.focus.b = f[3]; }
+        boolean panel = f != null && f[3] - f[1] > h / 8 && share(px, w, f) > .55; // a frame is mostly picture, a QR code mostly white
+        Screen.Item one = null; int count = 0;
+        for (Screen.Item i : s.items) if (i.lit && (one == null || i.t >= one.b || i.b <= one.t || i.l >= one.r || i.r <= one.l)) { one = i; count++; }
+        // One white button and no frame: that button is the selected thing.
+        if (panel) s.focus = null;
+        if (count == 1 && s.focus == null) s.focus = one;
         return s;
+    }
+
+    /** How much of a box is white. */
+    static double share(int[] px, int w, int[] f) {
+        int hit = 0, all = 0;
+        for (int y = f[1]; y < f[3]; y += 2) for (int x = f[0]; x < Math.min(w, f[2]); x += 2) { all++; if (white(px[y * w + x])) hit++; }
+        return all == 0 ? 0 : hit / (double) all;
     }
 
     private static void add(Screen s, String label, Rect r) {
