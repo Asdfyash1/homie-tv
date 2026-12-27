@@ -78,17 +78,18 @@ Tap the mic, or say **"Hey Homie"**. Allow the microphone when asked.
 | "search cooking videos", then "the second one" | Shows results, asks you, then plays |
 | "move some left", "down", "this one", "go back" | Moves around |
 | "another one" | Plays the next match |
+| Share > Homie TV, in the YouTube app | Plays that video on the TV |
 | "sound penchu", "సౌండ్ తగ్గించు" | Volume up, volume down |
 | "bye" | Ends the call |
 
-**Channel numbers** differ per provider. The app comes with a few for JioTV+. Change them in settings, one per line: `zee telugu=1404`.
+**Channel numbers** differ per provider. The app comes with a few for JioTV+. Change them in settings, one per line: `zee telugu=1404`. When you open a JioTV+ channel by number, Homie reads its name from the screen and adds it to the list.
 
 ## Control it from anywhere with Telegram (optional)
 
 1. In Telegram, open **@BotFather**, send `/newbot` and copy the token it gives you. Use a new bot, not one another app already uses.
 2. In Homie open settings, paste the token under **Telegram bot token** and tap Save. Allow Homie to run in the background when Android asks.
 3. Homie shows a 6-digit code. Send it to your bot. Now that account is linked.
-4. Write commands to the bot: "open jiotv and play 1404". It answers when it is done.
+4. Write commands to the bot: "open jiotv and play 1404". It answers when it is done. Send a YouTube link and that video plays on the TV.
 
 The phone with Homie must stay on, online and connected to the TV. Accounts that are not linked get no control. You can tick **Any Telegram account can control the TV** instead, but then anyone who finds your bot can use your TV.
 

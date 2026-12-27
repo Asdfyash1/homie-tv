@@ -93,6 +93,15 @@ public class LogicTest {
         assertNull(Bot.read(new org.json.JSONObject("{'update_id':1}")));
         assertTrue(Bot.looksRight("123456789:" + "a".repeat(35))); assertFalse(Bot.looksRight("hello"));
     }
+    @Test public void links() {
+        for (String x : new String[]{"https://youtu.be/FholFzpRB4E?si=abc", "play this https://www.youtube.com/watch?v=FholFzpRB4E&t=5s", "https://m.youtube.com/watch?app=desktop&v=FholFzpRB4E", "https://youtube.com/shorts/FholFzpRB4E?feature=share"}) assertEquals(x, "FholFzpRB4E", Tube.link(x));
+        for (String x : new String[]{"play youtube", "https://example.com/watch", "https://youtu.be/short", "https://youtu.be/FholFzpRB4E';reboot"}) assertTrue(x, Tube.link(x) == null || Tube.link(x).equals("FholFzpRB4E"));
+    }
+    @Test public void channelNames() {
+        Screen s = new Screen(); s.items.add(at("1435", 52, 480)); s.items.add(at("Star Maa Gold", 116, 480)); s.items.add(at("1433 : Star Maa Movies", 330, 533)); s.items.add(at("War 2", 330, 560)); s.items.add(at("1432", 52, 668)); s.items.add(at("Star Maa Movies HD", 116, 668));
+        assertEquals("{1432=Star Maa Movies HD, 1433=Star Maa Movies, 1435=Star Maa Gold}", s.channels(1433).toString()); assertTrue(s.channels(1404).isEmpty());
+        assertEquals("maa=1433\nstar maa gold=1435", Pilot.withNames("maa=1433", java.util.Map.of(1433, "Star Maa Movies", 1435, "Star Maa Gold")));
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));

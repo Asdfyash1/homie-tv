@@ -56,10 +56,19 @@ public final class MainActivity extends Activity implements Homie.View {
         int[] ids = {R.id.back, R.id.up, R.id.home, R.id.left, R.id.ok, R.id.right, R.id.voldown, R.id.down, R.id.volup, R.id.mute};
         int[] keys = {4, 19, 3, 21, 23, 22, 25, 20, 24, 164};
         for (int i = 0; i < ids.length; i++) { int k = keys[i]; findViewById(ids[i]).setOnClickListener(v -> key(k)); }
-        test(getIntent());
+        test(getIntent()); if (b == null) shared(getIntent());
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); test(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); test(i); shared(i); }
+    /** "Share > Homie TV" in the YouTube app. Only YouTube links, so other apps can't send commands this way. */
+    private void shared(Intent i) {
+        String t = i == null || !Intent.ACTION_SEND.equals(i.getAction()) ? null : i.getStringExtra(Intent.EXTRA_TEXT);
+        if (t == null) return;
+        i.setAction(Intent.ACTION_MAIN);
+        String id = Tube.link(t);
+        if (id == null) Toast.makeText(this, "Homie can only play YouTube links", Toast.LENGTH_LONG).show(); else homie.command("https://youtu.be/" + id);
+    }
+
     private void test(Intent i) { if (i != null && i.hasExtra("selftest")) homie.selfTest(i.getStringExtra("selftest")); }
 
     private void key(int k) { new Thread(() -> { try { homie.pilot.keys(k, 1); } catch (Exception e) { homie.line(e.getMessage(), true); } }).start(); }

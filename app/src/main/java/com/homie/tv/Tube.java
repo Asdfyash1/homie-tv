@@ -23,6 +23,22 @@ final class Tube {
         } finally { c.disconnect(); }
     }
 
+    private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile("(?:youtu\\.be/|youtube\\.com/(?:shorts/|live/|embed/|watch\\?(?:\\S*&)?v=))([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])");
+
+    /** The video in a YouTube link, or null. */
+    static String link(String text) { java.util.regex.Matcher m = LINK.matcher(text); return m.find() ? m.group(1) : null; }
+
+    /** The title of a video; the id's own link when YouTube doesn't say. */
+    static String title(String id) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D" + id).openConnection();
+            c.setConnectTimeout(3000); c.setReadTimeout(3000);
+            ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[4096];
+            try (InputStream in = c.getInputStream()) { for (int k; (k = in.read(b)) > 0; ) o.write(b, 0, k); }
+            return new JSONObject(new String(o.toByteArray(), StandardCharsets.UTF_8)).getString("title");
+        } catch (Exception e) { return "your YouTube link"; }
+    }
+
     static List<Video> videos(Object x) { List<Video> l = new ArrayList<>(); walk(x, l); return l; }
 
     private static void walk(Object x, List<Video> l) {

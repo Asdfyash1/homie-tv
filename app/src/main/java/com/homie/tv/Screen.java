@@ -98,6 +98,22 @@ final class Screen {
         return k >= 0 && k < use.size() ? use.get(k) : null;
     }
 
+    /** Channel names JioTV shows while channel n opens: "1433 : Star Maa Movies", and the channels above and below it. Empty while n isn't shown. */
+    Map<Integer, String> channels(int n) {
+        Map<Integer, String> found = new TreeMap<>(); Item main = null;
+        for (Item i : items) { Matcher m = Pattern.compile("" + n + " ?[:;.] ?(\\p{L}.{1,40})").matcher(i.label); if (m.matches() && i.t > h / 2 && !i.label.contains("\n")) { main = i; found.put(n, m.group(1).trim()); break; } }
+        if (main == null) return found;
+        for (Item i : items) {
+            if (i.t < h / 2 || i.l > h / 5) continue;
+            Matcher m = Pattern.compile("([1-9][0-9]{2,3})(?: +(\\p{L}.{1,40}))?").matcher(i.label);
+            if (!m.matches() || Integer.parseInt(m.group(1)) == n) continue;
+            String name = m.group(2);
+            if (name == null) for (Item o : items) if (o != i && o.l > i.r && o.l < main.l && Math.abs(o.y() - i.y()) < h / 60 && o.label.matches("\\p{L}.{1,40}")) name = o.label;
+            if (name != null) found.put(Integer.parseInt(m.group(1)), name.trim());
+        }
+        return found;
+    }
+
     /** The Skip button of an advert, or null. */
     Item skip() { for (Item i : items) if (i.t > h / 2 && Words.key(i.label).matches("skip( ads?)?( [0-9l]+.*)?")) return i; return null; }
 

@@ -53,6 +53,7 @@ final class Pilot {
             case "select": return "Select " + s.optString("name");
             case "another": return "Another one";
             case "skip": return "Skip";
+            case "link": return "Open the link";
             case "find": return "Look for " + s.optString("name");
             case "type": return "Type " + s.optString("text");
             case "mute": return "Mute";
@@ -77,6 +78,7 @@ final class Pilot {
             case "press": press(s.getString("key")); break;
             case "select": if (Words.key(s.getString("name")).matches("skip( the)?( ads?)?( button)?")) skip(true); else select(s.getString("name")); break;
             case "another": another(); break;
+            case "link": link(s.getString("id")); break;
             case "skip": skip(s.optBoolean("ad")); break;
             case "find": find(s.getString("name")); break;
             case "type": type(s.getString("text")); break;
@@ -173,10 +175,31 @@ final class Pilot {
             String[] p = l.split("=");
             if (p.length != 2 || !p[1].trim().matches("\\d{1,4}")) continue;
             String k = Words.key(p[0]); int v = Integer.parseInt(p[1].trim());
-            if (k.equals(Words.key(name))) return v;
+            if (k.replace(" ", "").equals(Words.key(name).replace(" ", ""))) return v;
             if (loose == null && k.replaceAll(" (channel|tv)$", "").equals(q)) loose = v;
         }
         return loose;
+    }
+
+    /** JioTV shows the name of a channel when it opens, and of the ones beside it. Homie keeps them, so next time the name is enough. */
+    private void learn(int n) {
+        try {
+            if (!front().equals(JIO)) return;
+            String list = prefs.getString("channels", CHANNELS);
+            if (list.matches("(?s).*=\\s*" + n + "\\s*(\n.*)?")) return;
+            Map<Integer, String> names = new TreeMap<>();
+            for (int i = 0; i < 4 && !names.containsKey(n) && !stop; i++) { Thread.sleep(700); names = eyes.read(tv.picture()).channels(n); }
+            String now = withNames(list, names);
+            if (!now.equals(list)) { prefs.edit().putString("channels", now).apply(); android.util.Log.i("Homie", "learned channels " + names); }
+        } catch (Exception e) { android.util.Log.w("Homie", "learning channels: " + e.getMessage()); }
+    }
+
+    /** Adds new names to the list; what the user wrote stays as it is. */
+    static String withNames(String list, Map<Integer, String> names) {
+        Set<String> have = new HashSet<>(); for (String l : list.split("\n")) for (String x : l.split("=")) have.add(Words.key(x));
+        StringBuilder b = new StringBuilder(list.trim());
+        for (Map.Entry<Integer, String> e : names.entrySet()) { String k = Words.key(e.getValue()); if (!k.isEmpty() && !have.contains(k) && !have.contains("" + e.getKey())) b.append(b.length() == 0 ? "" : "\n").append(k).append('=').append(e.getKey()); }
+        return b.toString();
     }
 
     private void channel(JSONObject s) throws Exception {
@@ -195,7 +218,7 @@ final class Pilot {
             Screen s = eyes.read(tv.picture());
             String box = s.channelBox();
             boolean none = Words.key(s.all).contains("no channels found");
-            if (box == null || box.equals("" + n) && !none) return;
+            if (box == null || box.equals("" + n) && !none) { learn(n); return; }
             // A number stays in JioTV's box until it is erased: Back takes away one digit.
             slowly(4, box.length()); pause(400);
             if (box.equals("" + n)) throw new Stuck("There is no channel " + n + ".");
@@ -215,6 +238,11 @@ final class Pilot {
         String f = front(); Integer n = number(title);
         if (n != null && !f.equals(APPS.get("youtube")) && !f.equals(APPS.get("netflix"))) digits(n);
         else if (!f.equals(APPS.get("youtube")) || !watch(title)) search(title, true);
+    }
+
+    private void link(String id) throws Exception {
+        if (!id.matches("[A-Za-z0-9_-]{11}")) throw new Stuck("I can't open that link.");
+        Tube.Video v = new Tube.Video(); v.id = id; v.title = Tube.title(id); found = new ArrayList<>(); start(v);
     }
 
     private List<Tube.Video> found = new ArrayList<>();

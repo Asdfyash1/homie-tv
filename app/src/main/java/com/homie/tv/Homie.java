@@ -101,9 +101,14 @@ final class Homie implements Pilot.Host {
         work.execute(() -> { try { act(cmd, true, false); } finally { rest(); } });
     }
 
-    private static String plain(String said) { String w = Words.afterWake(said); return Words.corrected(w == null ? Words.clean(said) : w); }
+    /** The words of a command. A YouTube link becomes "link:" and the video, which speech can never produce. */
+    private static String plain(String said) {
+        String id = Tube.link(said); if (id != null) return "link:" + id;
+        String w = Words.afterWake(said); return Words.corrected(w == null ? Words.clean(said) : w);
+    }
 
     private static List<JSONObject> quick(String cmd) throws JSONException {
+        if (cmd.startsWith("link:")) return new ArrayList<>(List.of(new JSONObject().put("do", "link").put("id", cmd.substring(5))));
         String[] q = Words.quick(cmd);
         if (q == null) return null;
         JSONObject o = new JSONObject().put("do", q[0]); int n = Integer.parseInt(q[2]);
@@ -116,7 +121,8 @@ final class Homie implements Pilot.Host {
      * Returns the last thing done ("play", "search", ...), "" when it only answered or failed, null when it wasn't meant for the TV.
      */
     private String act(String cmd, boolean sure, boolean inThisCall) {
-        keep("me", cmd); show(v -> v.heard(cmd));
+        String seen = cmd.startsWith("link:") ? "Play this link" : cmd;
+        keep("me", seen); show(v -> v.heard(seen));
         busy = true;
         long t = SystemClock.elapsedRealtime();
         try {

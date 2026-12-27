@@ -17,7 +17,7 @@ final class Bot {
     static final class Msg { long id, chat, from, date; String text = "", button = "", buttonId = ""; boolean direct; }
     static final class Refused extends IOException { final int code; Refused(int c, String m) { super(m); code = c; } }
 
-    private static final String HELP = "Send me what you want on the TV, in English or Telugu. For example:\nopen jiotv and play 1404\nplay folk songs in youtube\nsound penchu\nskip the ad\n\nSend stop to stop what I'm doing.";
+    private static final String HELP = "Send me what you want on the TV, in English or Telugu. For example:\nopen jiotv and play 1404\nplay folk songs in youtube\nplay zee telugu\nsound penchu\nskip the ad\n\nOr send a YouTube link and it plays on the TV.\nSend stop to stop what I'm doing.";
     private final SharedPreferences prefs; private final Homie homie;
     private volatile Thread loop; private volatile HttpURLConnection waiting;
     private String code = ""; private long codeEnds, lockedUntil; private int wrong;
@@ -103,6 +103,7 @@ final class Bot {
         if (t.matches("yes|no|y|n|avunu|vaddu") && reply(m.from, (t.startsWith("y") || t.equals("avunu") ? "y" : "n") + answerKey)) return;
         if (System.currentTimeMillis() / 1000 - m.date > 180) { send(m.chat, "I was offline when you sent \"" + shorten(m.text) + "\", so I didn't do it. Send it again if you still want it."); return; }
         call("sendChatAction", new JSONObject().put("chat_id", m.chat).put("action", "typing"), 15000, false);
+        if (m.text.contains("://") && Tube.link(m.text) == null) { send(m.chat, "I can only play links to YouTube videos."); return; }
         homie.fromAfar(shorten(m.text), q -> ask(m, q), s -> { try { send(m.chat, s); } catch (Exception e) { android.util.Log.w("Homie", "telegram reply: " + e.getMessage()); } });
     }
 
