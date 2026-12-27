@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:labelFor="@id/ip" android:text="TV address (leave empty to search)" />
 <EditText android:id="@+id/ip" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="phone" />
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:labelFor="@id/channels" android:text="Channel names, one per line: name=number" />
 <EditText android:id="@+id/channels" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="top" android:inputType="textMultiLine" android:minLines="5" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:labelFor="@id/token" android:text="Telegram bot token" />
+<EditText android:id="@+id/token" android:layout_width="match_parent" android:layout_height="wrap_content" android:importantForAutofill="no" android:inputType="textPassword" />
+<TextView android:id="@+id/telegram" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/soft" />
+<CheckBox android:id="@+id/everyone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minHeight="48dp" android:text="Any Telegram account can control the TV" />
+<LinearLayout android:id="@+id/tgkeys" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+<TextView android:id="@+id/link" style="@style/Pill" android:layout_width="0dp" android:layout_marginEnd="8dp" android:layout_weight="1" android:text="Link a person" />
+<TextView android:id="@+id/tgoff" style="@style/Pill" android:layout_width="0dp" android:layout_weight="1" android:text="Remove the bot" />
 </LinearLayout>
+</LinearLayout>
+</ScrollView>

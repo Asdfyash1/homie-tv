@@ -16,7 +16,7 @@ final class Homie implements Pilot.Host {
     private static Homie me;
     static synchronized Homie get(Context c) { if (me == null) me = new Homie(c.getApplicationContext()); return me; }
 
-    final Context ctx; final Tv tv; final Brain brain; final Smart smart; final Ears ears; final Pilot pilot; final Google google; final Remote remote = new Remote(); private final Wake wake;
+    final Context ctx; final Tv tv; final Brain brain; final Smart smart; final Ears ears; final Pilot pilot; final Google google; final Remote remote = new Remote(); final Bot bot; private final Wake wake;
     /** What was said and done, oldest first: {kind, text}. Kinds: me, ok, bad. */
     final LinkedList<String[]> story = new LinkedList<>();
     volatile String now = "Waking up", tvState = "Looking for the TV"; volatile boolean tvOk;
@@ -27,7 +27,7 @@ final class Homie implements Pilot.Host {
     private Thread listening;
 
     private Homie(Context c) {
-        ctx = c; tv = new Tv(c); brain = new Brain(c); smart = new Smart(c); ears = new Ears(c); google = new Google(c); wake = new Wake(c); pilot = new Pilot(c, tv, this);
+        ctx = c; tv = new Tv(c); brain = new Brain(c); smart = new Smart(c); ears = new Ears(c); google = new Google(c); wake = new Wake(c); pilot = new Pilot(c, tv, this); bot = new Bot(c, this);
         voice = new TextToSpeech(c, s -> { canSpeak = s == TextToSpeech.SUCCESS;  });
         if (brain.model().exists()) wakeUp(); else state("Homie needs its models");
     }
@@ -48,7 +48,26 @@ final class Homie implements Pilot.Host {
 
     private void show(java.util.function.Consumer<View> f) { ui.post(() -> { View v = view; if (v != null) f.accept(v); }); }
     void state(String s) { now = s; show(v -> v.state(s)); }
-    void line(String s, boolean bad) { keep(bad ? "bad" : "ok", s); show(v -> v.line(s, bad)); }
+    /** While a command from Telegram runs: what to answer, and how to ask yes or no there. */
+    private static final class Afar { final List<String> said = new ArrayList<>(); java.util.function.Function<String, Boolean> ask; }
+    private final ThreadLocal<Afar> afar = new ThreadLocal<>();
+
+    /** Runs a command from Telegram. The phone stays silent; the answer goes back to the sender. */
+    void fromAfar(String said, java.util.function.Function<String, Boolean> ask, java.util.function.Consumer<String> answer) {
+        String cmd = plain(said);
+        if (cmd.isEmpty()) { answer.accept("What should I do?"); return; }
+        if (!brain.model().exists()) { answer.accept("Homie's models aren't on the phone yet. Open the app there first."); return; }
+        work.execute(() -> {
+            Afar a = new Afar(); a.ask = ask; afar.set(a);
+            try {
+                String did = act(cmd, true, false);
+                if ("search".equals(did) || "open".equals(did)) a.said.add("What should I play?");
+            } finally { afar.remove(); rest(); }
+            answer.accept(a.said.isEmpty() ? "Done." : String.join("\n", a.said));
+        });
+    }
+
+    void line(String s, boolean bad) { Afar a = afar.get(); if (a != null) a.said.add((bad ? "\u26A0\uFE0F " : "") + s); keep(bad ? "bad" : "ok", s); show(v -> v.line(s, bad)); }
     private void keep(String kind, String s) { synchronized (story) { story.add(new String[]{kind, s}); if (story.size() > 60) story.removeFirst(); } }
 
     /** Finds the TV and says so at the top of the screen. */
@@ -61,12 +80,13 @@ final class Homie implements Pilot.Host {
     @Override public void say(String s) { line(s, false); }
     private void speak(String s) { speak(s, false); }
     private void speak(String s, boolean after) {
-        if (!canSpeak || s.isEmpty()) return;
+        if (!canSpeak || s.isEmpty() || afar.get() != null) return;
         voice.setLanguage(new Locale(s.matches("(?s).*[\u0C00-\u0C7F].*") ? "te" : "en", "IN"));
         voice.speak(s, after ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH, null, "h");
     }
 
     @Override public boolean confirm(String q) {
+        if (afar.get() != null) return afar.get().ask.apply(q);
         if (view == null) { line("Open the app to confirm: " + q, true); speak("Open the app to confirm."); return false; }
         CompletableFuture<Boolean> f = new CompletableFuture<>();
         speak(q); show(v -> v.ask(q, f::complete));

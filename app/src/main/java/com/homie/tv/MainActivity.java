@@ -81,15 +81,39 @@ public final class MainActivity extends Activity implements Homie.View {
         EditText ip = v.findViewById(R.id.ip), ch = v.findViewById(R.id.channels);
         SharedPreferences s = getSharedPreferences("s", 0);
         ip.setText(homie.tv.ip); ch.setText(s.getString("channels", Pilot.CHANNELS));
-        new AlertDialog.Builder(this).setTitle("Settings").setView(v).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
+        EditText token = v.findViewById(R.id.token); TextView telegram = v.findViewById(R.id.telegram); CheckBox everyone = v.findViewById(R.id.everyone);
+        boolean on = homie.bot.set();
+        if (on) token.setHint("Saved on this phone");
+        telegram.setText(on ? homie.bot.state + ". " + (homie.bot.everyone() ? "Open to every account." : "People linked: " + homie.bot.people() + ".") : "Make a bot with @BotFather in Telegram and paste its token here.");
+        everyone.setChecked(homie.bot.everyone());
+        v.findViewById(R.id.tgkeys).setVisibility(on ? View.VISIBLE : View.GONE);
+        AlertDialog[] me = new AlertDialog[1];
+        v.findViewById(R.id.link).setOnClickListener(x -> { me[0].dismiss(); link(); });
+        v.findViewById(R.id.tgoff).setOnClickListener(x -> { me[0].dismiss(); stopService(new Intent(this, BotService.class)); homie.bot.setToken(""); Toast.makeText(this, "Telegram is off", Toast.LENGTH_SHORT).show(); });
+        me[0] = new AlertDialog.Builder(this).setTitle("Settings").setView(v).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
             s.edit().putString("channels", ch.getText().toString()).apply();
+            String t = token.getText().toString().trim();
+            if (!t.isEmpty() && !Bot.looksRight(t)) Toast.makeText(this, "That doesn't look like a bot token", Toast.LENGTH_LONG).show();
+            else if (!t.isEmpty()) { homie.bot.setToken(t); homie.bot.everyone(everyone.isChecked()); BotService.start(this); awake(); if (!everyone.isChecked()) link(); }
+            else homie.bot.everyone(everyone.isChecked());
             String x = ip.getText().toString().trim();
             if (!x.equals(homie.tv.ip)) new Thread(() -> { homie.tv.setIp(x); homie.checkTv(); }).start();
-        }).show();
+        }).create();
+        me[0].show();
+    }
+
+    private void link() {
+        new AlertDialog.Builder(this).setTitle("Your code: " + homie.bot.openDoor()).setMessage("Open your bot in Telegram and send it this code within 10 minutes. After that it does what you write.").setPositiveButton("OK", null).show();
+    }
+
+    /** Android asks the user whether Homie may keep listening while the phone sleeps. */
+    private void awake() {
+        if (getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) return;
+        try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException ignored) { }
     }
 
     @Override protected void onResume() {
-        super.onResume(); homie.view = this;
+        super.onResume(); homie.view = this; BotService.start(this);
         if (Models.missing(this) > 0 && !homie.fetching) new AlertDialog.Builder(this).setTitle("Download Homie's models?")
                 .setMessage(String.format(Locale.US, "Homie understands you on this phone, so it needs %.2f GB once. Use Wi-Fi and keep Homie open. If it stops, it carries on next time.", Models.missing(this) / 1e9))
                 .setPositiveButton("Download", (d, w) -> { getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); homie.fetchModels(); }).setNegativeButton("Later", null).show();

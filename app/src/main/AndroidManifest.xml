@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>
     <application android:label="Homie TV" android:icon="@drawable/icon" android:theme="@style/App"
         android:allowBackup="false" android:extractNativeLibs="true" android:networkSecurityConfig="@xml/net">
@@ -19,5 +22,12 @@
             </intent-filter>
         </activity>
         <service android:name=".HomieService" android:exported="false" android:foregroundServiceType="microphone" />
+        <service android:name=".BotService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".BotService$Again" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

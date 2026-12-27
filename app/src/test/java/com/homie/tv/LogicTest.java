@@ -84,6 +84,15 @@ public class LogicTest {
         assertTrue(Eyes.lit(px, w, h, 15, 12, 45, 28)); assertFalse(Eyes.lit(px, w, h, 60, 12, 90, 28));
         assertTrue(Eyes.share(px, w, new int[]{10, 10, 50, 30}) > .55); assertEquals(0, Eyes.share(px, w, new int[]{55, 10, 95, 30}), 0);
     }
+    @Test public void telegram() throws Exception {
+        Bot.Msg m = Bot.read(new org.json.JSONObject("{'update_id':5,'message':{'date':100,'text':' play 1404 ','chat':{'id':7,'type':'private'},'from':{'id':7}}}"));
+        assertEquals("play 1404", m.text); assertTrue(m.direct); assertEquals(7, m.from); assertEquals(100, m.date);
+        m = Bot.read(new org.json.JSONObject("{'update_id':6,'callback_query':{'id':'q','data':'yab','from':{'id':9},'message':{'date':1,'text':'Turn the TV off?','chat':{'id':9,'type':'private'},'from':{'id':1}}}}"));
+        assertEquals("yab", m.button); assertEquals(9, m.from); assertEquals("", m.text);
+        assertFalse(Bot.read(new org.json.JSONObject("{'message':{'text':'x','chat':{'id':-1,'type':'group'},'from':{'id':7}}}")).direct);
+        assertNull(Bot.read(new org.json.JSONObject("{'update_id':1}")));
+        assertTrue(Bot.looksRight("123456789:" + "a".repeat(35))); assertFalse(Bot.looksRight("hello"));
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));
