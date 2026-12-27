@@ -7,16 +7,17 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.json.*;
 
-/** The trained command model, running inside this phone. */
+/** A language model running inside this phone. The small trained one turns commands into steps. */
 final class Brain {
-    private static final int PORT = 18765;
+    private final int port, room; private final String file;
     private final Context ctx;
     private final String secret = UUID.randomUUID().toString();
     private Process server;
 
-    Brain(Context c) { ctx = c; }
+    Brain(Context c) { this(c, "tv.gguf", 18765, 1024); }
+    Brain(Context c, String file, int port, int room) { ctx = c; this.file = file; this.port = port; this.room = room; }
 
-    File model() { return new File(ctx.getExternalFilesDir(null), "tv.gguf"); }
+    File model() { return new File(ctx.getExternalFilesDir(null), file); }
 
     static String prompt(String cleaned) {
         return "<|im_start|>system\nTV command to JSON steps.<|im_end|>\n<|im_start|>user\n" + cleaned.replace("<|", "")
@@ -28,11 +29,11 @@ final class Brain {
         stop();
         if (!model().exists()) throw new IOException("The command model isn't on this phone yet.");
         String lib = ctx.getApplicationInfo().nativeLibraryDir;
-        ProcessBuilder p = new ProcessBuilder(lib + "/libhomie_llm.so", "-m", model().getPath(), "--host", "127.0.0.1", "--port", "" + PORT,
-                "-c", "1024", "-t", "4", "-np", "1", "--api-key", secret, "--no-webui");
+        ProcessBuilder p = new ProcessBuilder(lib + "/libhomie_llm.so", "-m", model().getPath(), "--host", "127.0.0.1", "--port", "" + port,
+                "-c", "" + room, "-t", "4", "-np", "1", "--api-key", secret, "--no-webui");
         p.environment().put("LD_LIBRARY_PATH", lib);
         p.environment().put("HOME", ctx.getCacheDir().getPath());
-        p.redirectErrorStream(true).redirectOutput(new File(ctx.getCacheDir(), "llm.log"));
+        p.redirectErrorStream(true).redirectOutput(new File(ctx.getCacheDir(), file + ".log"));
         server = p.start();
         for (int i = 0; i < 240; i++) {
             if (!server.isAlive()) throw new IOException("The command model stopped while starting.");
@@ -47,24 +48,29 @@ final class Brain {
 
     private boolean healthy() {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + PORT + "/health").openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/health").openConnection();
             c.setConnectTimeout(500); c.setReadTimeout(1000);
             return c.getResponseCode() == 200;
         } catch (IOException e) { return false; }
     }
 
     List<JSONObject> think(String cleaned) throws Exception {
+        return sameNumber(cleaned, steps(write(new JSONObject().put("prompt", prompt(cleaned)).put("n_predict", 140), 45000)));
+    }
+
+    /** Sends one request to the model and returns what it wrote. */
+    String write(JSONObject q, int patience) throws Exception {
         start();
-        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + PORT + "/completion").openConnection();
-        c.setConnectTimeout(2000); c.setReadTimeout(45000); c.setDoOutput(true);
+        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/completion").openConnection();
+        c.setConnectTimeout(2000); c.setReadTimeout(patience); c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/json");
         c.setRequestProperty("Authorization", "Bearer " + secret);
-        JSONObject q = new JSONObject().put("prompt", prompt(cleaned)).put("n_predict", 140).put("temperature", 0).put("cache_prompt", true);
+        q.put("temperature", 0).put("cache_prompt", true);
         try (OutputStream o = c.getOutputStream()) { o.write(q.toString().getBytes(StandardCharsets.UTF_8)); }
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-            return sameNumber(cleaned, steps(new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8)).getString("content")));
+            return new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8)).getString("content");
         }
     }
 

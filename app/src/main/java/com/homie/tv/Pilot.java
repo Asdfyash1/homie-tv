@@ -9,7 +9,9 @@ import org.json.JSONObject;
 /** Carries out the steps on the TV: looks at the screen, acts, looks again. */
 final class Pilot {
     interface Host { void say(String s); boolean confirm(String q); }
-    static final class Stuck extends Exception { Stuck(String m) { super(m); } }
+    static class Stuck extends Exception { Stuck(String m) { super(m); } }
+    /** Stuck because of what is on the screen; worth another idea. */
+    static final class Lost extends Stuck { Lost(String m) { super(m); } }
 
     private static final String JIO = "com.jio.media.jiotvplus";
     private static final Map<String, String> APPS = new LinkedHashMap<>();
@@ -113,6 +115,23 @@ final class Pilot {
         }
     }
 
+    /** What the smart model gets to know about the TV: {app, words on the screen}. */
+    String[] glance() {
+        String app = "unknown", seen = "";
+        try {
+            String f = front(); app = f.contains("launcher") || f.contains("home") ? "home" : f;
+            for (Map.Entry<String, String> e : APPS.entrySet()) if (e.getValue().equals(f)) app = e.getKey();
+            if (!f.equals(JIO)) {
+                Set<String> l = new LinkedHashSet<>();
+                for (Screen.Item i : look().items) if (i.label.length() > 2 && i.label.length() < 70) l.add(i.label);
+                StringBuilder b = new StringBuilder();
+                for (String x : l) { if (b.length() + x.length() > 600) break; b.append(b.length() == 0 ? "" : " | ").append(x); }
+                seen = b.toString();
+            }
+        } catch (Exception ignored) { }
+        return new String[]{app, seen};
+    }
+
     private String front() throws Exception {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("([\\w.]+)/[\\w.$]+\\}").matcher(tv.sh("dumpsys window | grep -m1 mCurrentFocus"));
         return m.find() ? m.group(1) : "";
@@ -149,7 +168,7 @@ final class Pilot {
         if (front().equals(pkg)) return;
         tv.sh("monkey -p " + pkg + " -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1 || monkey -p " + pkg + " -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1", 25);
         for (int i = 0; i < 12; i++) { pause(700); if (front().equals(pkg)) { pause(pkg.equals(JIO) ? 12000 : 5000); return; } }
-        throw new Stuck("That app didn't open.");
+        throw new Lost("That app didn't open.");
     }
 
     private Integer number(String name) {
@@ -166,7 +185,7 @@ final class Pilot {
 
     private void channel(JSONObject s) throws Exception {
         Integer n = s.has("number") ? Integer.valueOf(s.getInt("number")) : number(s.getString("name"));
-        if (n == null) throw new Stuck("I don't know the number for " + s.getString("name") + ". Add it in Settings, or say the number.");
+        if (n == null) throw new Lost("I don't know the number for " + s.getString("name") + ". Add it in Settings, or say the number.");
         digits(n);
     }
 
@@ -204,14 +223,14 @@ final class Pilot {
         }
         if (s.seen) s.items.removeIf(x -> x.b < s.h / 5); // the search box repeats what was typed
         Screen.Item i = s.find(q);
-        if (i == null) throw new Stuck("I searched for " + q + ". Tell me which one to play.");
+        if (i == null) throw new Lost("I searched for " + q + ". Tell me which one to play.");
         choose(s, i);
     }
 
     private void select(String name) throws Exception {
         Screen s = look(); Screen.Item i = s.find(name);
         for (int n = 0; i == null && n < 3 && !s.items.isEmpty(); n++) { keys(20, 1); pause(500); s = look(); i = s.find(name); }
-        if (i == null) throw new Stuck(s.items.isEmpty() ? "I can't read this screen. Use move and OK." : "I can't see " + name + " on the screen.");
+        if (i == null) throw new Lost(s.items.isEmpty() ? "I can't read this screen. Use move and OK." : "I can't see " + name + " on the screen.");
         choose(s, i);
     }
 
@@ -225,13 +244,13 @@ final class Pilot {
             if (now.equals(before)) break;
             before = now; keys(20, 2); pause(500);
         }
-        throw new Stuck("I couldn't find " + name + ".");
+        throw new Lost("I couldn't find " + name + ".");
     }
 
     private void pick(int n) throws Exception {
         Screen s = look(); Screen.Item i = s.seen ? null : s.nth(n);
         if (i != null) { choose(s, i); return; }
-        if (!s.seen && !s.items.isEmpty() || n < 0) throw new Stuck("I can't tell which one that is. Say its name.");
+        if (!s.seen && !s.items.isEmpty() || n < 0) throw new Lost("I can't tell which one that is. Say its name.");
         // Screens read from a picture: count from the item that is selected now.
         if (n > 1) slowly(22, n - 1);
         pause(400); guard(s, ""); keys(23, 1);
@@ -261,7 +280,7 @@ final class Pilot {
             Screen.Item moved = now.find(i.label);
             if (moved != null) i = moved;
         }
-        throw new Stuck("I couldn't reach " + i.label + ".");
+        throw new Lost("I couldn't reach " + i.label + ".");
     }
 
     /** Goes to something seen in the picture with the arrow keys, looking again after every move. */
@@ -282,7 +301,7 @@ final class Pilot {
             if (stuck > 2) break;
             if (again != null) i = again;
         }
-        throw new Stuck("I couldn't reach " + name + ".");
+        throw new Lost("I couldn't reach " + name + ".");
     }
 
     private void type(String text) throws Exception {

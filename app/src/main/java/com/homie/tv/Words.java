@@ -139,6 +139,11 @@ final class Words {
         return String.valueOf(tot + cur);
     }
 
+    private static final java.util.regex.Pattern PONDER = java.util.regex.Pattern.compile("^(who|what|when|why|how|which|where|suggest|recommend|tell me)\\b.*|.*\\b(suggest|recommend|funny|bored|anything|something|edaina|edanna|emaina|manchi)\\b.*|.*(ఎవరు|ఏంటి|ఏమిటి|ఏదైనా|మంచి|ఏం చూడాలి).*");
+
+    /** Questions and wishes that need thought, not a plain command. */
+    static boolean ponder(String cleaned) { return PONDER.matcher(cleaned).matches(); }
+
     /** Text after the wake words, or null when they were not said. */
     static String afterWake(String s) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:\\S+ )?(?:(?:hey|hay|hi|he|a|హే|హాయ్) ?)?(?:homie|homey|homi|homy|home e|hommie|హోమీ|హోమి|హోమ్లీ)(?: |$)(.*)$").matcher(clean(s));
