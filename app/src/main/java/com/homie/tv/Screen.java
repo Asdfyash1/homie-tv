@@ -108,7 +108,7 @@ final class Screen {
             Matcher m = Pattern.compile("([1-9][0-9]{2,3})(?: +(\\p{L}.{1,40}))?").matcher(i.label);
             if (!m.matches() || Integer.parseInt(m.group(1)) == n) continue;
             String name = m.group(2);
-            if (name == null) for (Item o : items) if (o != i && o.l > i.r && o.l < main.l && Math.abs(o.y() - i.y()) < h / 60 && o.label.matches("\\p{L}.{1,40}")) name = o.label;
+            if (name == null) for (Item o : items) if (o != i && o.l > i.l && o.l < main.l && Math.abs(o.y() - i.y()) < h / 60 && o.label.matches("\\p{L}.{1,40}")) name = o.label;
             if (name != null) found.put(Integer.parseInt(m.group(1)), name.trim());
         }
         return found;
