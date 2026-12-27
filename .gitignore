@@ -11,3 +11,4 @@ app/libs/
 app/src/main/assets/wake/*.onnx
 app/src/main/assets/wake/tokens.txt
 app/src/main/assets/keys.jar
+__pycache__/

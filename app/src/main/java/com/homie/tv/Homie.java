@@ -29,7 +29,21 @@ final class Homie implements Pilot.Host {
     private Homie(Context c) {
         ctx = c; tv = new Tv(c); brain = new Brain(c); smart = new Smart(c); ears = new Ears(c); google = new Google(c); wake = new Wake(c); pilot = new Pilot(c, tv, this);
         voice = new TextToSpeech(c, s -> { canSpeak = s == TextToSpeech.SUCCESS;  });
-        work.execute(() -> { try { state("Waking up"); brain.start(); state("Ready"); new Thread(smart::warm).start(); } catch (Exception e) { line(e.getMessage(), true); state("Not ready"); } });
+        if (brain.model().exists()) wakeUp(); else state("Homie needs its models");
+    }
+
+    private void wakeUp() { work.execute(() -> { try { state("Waking up"); brain.start(); rest(); new Thread(smart::warm).start(); } catch (Exception e) { line(e.getMessage(), true); state("Not ready"); } }); }
+
+    volatile boolean fetching;
+
+    /** Downloads what is missing, then starts. */
+    void fetchModels() {
+        if (fetching) return;
+        fetching = true;
+        new Thread(() -> {
+            try { Models.fetch(ctx, this::state); fetching = false; line("Homie is ready.", false); wakeUp(); }
+            catch (Exception e) { fetching = false; line(e.getMessage(), true); state("Homie needs its models"); }
+        }).start();
     }
 
     private void show(java.util.function.Consumer<View> f) { ui.post(() -> { View v = view; if (v != null) f.accept(v); }); }
