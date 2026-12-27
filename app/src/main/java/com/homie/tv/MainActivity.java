@@ -13,14 +13,14 @@ import java.util.function.Consumer;
 
 public final class MainActivity extends Activity implements Homie.View {
     private static final String[] TRY = {"Open JioTV and play 1404", "Open YouTube", "సౌండ్ తగ్గించు", "Go back"};
-    private Homie homie; private TextView state, tv, live; private LinearLayout log; private MicView mic; private TextView free; private ScrollView scroll; private View empty, pad; private TextView en, te;
+    private Homie homie; private TextView state, tv, lang; private LinearLayout log; private MicView mic; private TextView free; private ScrollView scroll; private View empty, pad; 
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.main);
         homie = Homie.get(this);
-        state = findViewById(R.id.state); tv = findViewById(R.id.tv); live = findViewById(R.id.live); log = findViewById(R.id.log); mic = findViewById(R.id.mic);
-        free = findViewById(R.id.free); scroll = findViewById(R.id.scroll); empty = findViewById(R.id.empty); pad = findViewById(R.id.pad); en = findViewById(R.id.en); te = findViewById(R.id.te);
+        state = findViewById(R.id.state); tv = findViewById(R.id.tv); lang = findViewById(R.id.lang); log = findViewById(R.id.log); mic = findViewById(R.id.mic);
+        free = findViewById(R.id.free); scroll = findViewById(R.id.scroll); empty = findViewById(R.id.empty); pad = findViewById(R.id.pad);
         mic.setOnClickListener(v -> { if (homie.busy) homie.stopAll(); else if (homie.remote.connected() || mayHear()) homie.tapToTalk(); });
         free.setOnClickListener(v -> {
             if (!homie.handsFree && !mayHear()) return;
@@ -35,13 +35,19 @@ public final class MainActivity extends Activity implements Homie.View {
             String s = box.getText().toString().trim();
             if (s.isEmpty()) return;
             if (homie.busy) { Toast.makeText(this, "Still working on the last one", Toast.LENGTH_SHORT).show(); return; }
-            box.setText(""); getSystemService(InputMethodManager.class).hideSoftInputFromWindow(box.getWindowToken(), 0); homie.command(s);
+            box.setText(""); findViewById(R.id.type).performClick(); homie.command(s);
         });
         box.setOnEditorActionListener((v, a, e) -> { if (a != EditorInfo.IME_ACTION_SEND && (e == null || e.getAction() != KeyEvent.ACTION_DOWN)) return false; send.performClick(); return true; });
         findViewById(R.id.settings).setOnClickListener(v -> settings());
-        en.setOnClickListener(v -> lang("en-IN")); te.setOnClickListener(v -> lang("te-IN")); lang(homie.lang());
-        TextView remote = findViewById(R.id.remote);
-        remote.setOnClickListener(v -> { boolean show = pad.getVisibility() != View.VISIBLE; pad.setVisibility(show ? View.VISIBLE : View.GONE); remote.setSelected(show); down(); });
+        lang.setOnClickListener(v -> lang(homie.lang().equals("te-IN") ? "en-IN" : "te-IN")); lang(homie.lang());
+        View type = findViewById(R.id.type), typing = findViewById(R.id.typing), chips = findViewById(R.id.chips);
+        type.setOnClickListener(v -> {
+            boolean show = typing.getVisibility() != View.VISIBLE; // the remote makes room for the keyboard
+            typing.setVisibility(show ? View.VISIBLE : View.GONE); pad.setVisibility(show ? View.GONE : View.VISIBLE); chips.setVisibility(show ? View.GONE : View.VISIBLE); type.setSelected(show);
+            InputMethodManager k = getSystemService(InputMethodManager.class);
+            if (show) { box.requestFocus(); k.showSoftInput(box, 0); } else k.hideSoftInputFromWindow(box.getWindowToken(), 0);
+            down();
+        });
         LinearLayout tries = findViewById(R.id.tries);
         for (String t : TRY) {
             TextView c = (TextView) getLayoutInflater().inflate(R.layout.chip, tries, false);
@@ -58,9 +64,9 @@ public final class MainActivity extends Activity implements Homie.View {
 
     private void key(int k) { new Thread(() -> { try { homie.pilot.keys(k, 1); } catch (Exception e) { homie.line(e.getMessage(), true); } }).start(); }
 
-    private void lang(String l) { homie.setLang(l); en.setSelected(l.equals("en-IN")); te.setSelected(l.equals("te-IN")); }
+    private void lang(String l) { homie.setLang(l); boolean t = l.equals("te-IN"); lang.setText(t ? "తెలుగు" : "English"); lang.setContentDescription(t ? "Listening for Telugu. Change to English" : "Listening for English. Change to Telugu"); }
 
-    private void free(boolean on) { free.setSelected(on); free.setText(on ? "Hey Homie is on" : "Hey Homie is off"); }
+    private void free(boolean on) { free.setSelected(on); free.setContentDescription(on ? "Hey Homie is on" : "Hey Homie is off"); }
 
     private boolean mayHear() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return true;
@@ -106,11 +112,11 @@ public final class MainActivity extends Activity implements Homie.View {
     @Override public void state(String s) {
         boolean ears = s.equals("Listening");
         mic.mode(ears, homie.busy);
-        state.setText(s.equals("Ready") ? "Tap to talk" : s); if (!ears) live.setText("");
+        state.setText(!s.equals("Ready") ? s : homie.handsFree ? "Say Hey Homie, or tap" : "Tap to talk"); state.setTextColor(getColor(R.color.soft));
     }
     @Override public void tv(String s, boolean ok) { tv.setText(s); tv.setCompoundDrawablesRelativeWithIntrinsicBounds(ok ? R.drawable.dot_on : R.drawable.dot_off, 0, 0, 0); }
-    @Override public void hearing(String s) { live.setText(s); }
-    @Override public void heard(String s) { live.setText(""); row("me", s); }
+    @Override public void hearing(String s) { if (!s.isEmpty()) { state.setText(s); state.setTextColor(getColor(R.color.text)); } }
+    @Override public void heard(String s) { row("me", s); }
     @Override public void line(String s, boolean bad) { row(bad ? "bad" : "ok", s); }
     @Override public void level(float v) { mic.level(v); }
     @Override public void ask(String q, Consumer<Boolean> done) {

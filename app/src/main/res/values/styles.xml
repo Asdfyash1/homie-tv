@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="night">#0C1424</color><color name="panel">#162136</color><color name="panel2">#22304A</color>
-    <color name="marigold">#FFB52E</color><color name="live">#FF7A5C</color><color name="ink">#0C1424</color>
-    <color name="text">#F5EFE4</color><color name="soft">#A9B4C8</color><color name="good">#6FD6A0</color>
+    <color name="night">#0D0D0F</color><color name="panel">#1B1B1F</color><color name="panel2">#2A2A30</color>
+    <color name="accent">#F4F1EA</color><color name="live">#FF6B4A</color><color name="ink">#0D0D0F</color>
+    <color name="text">#F4F1EA</color><color name="soft">#A3A3AD</color><color name="good">#5FD08F</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
         <item name="android:statusBarColor">@color/night</item>
         <item name="android:navigationBarColor">@color/night</item>
-        <item name="android:colorAccent">@color/marigold</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:alertDialogTheme">@style/Ask</item>
     </style>
-    <style name="Ask" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorBackground">@color/panel</item><item name="android:windowBackground">@drawable/sheet</item><item name="android:colorAccent">@color/marigold</item></style>
-    <style name="Key"><item name="android:layout_width">64dp</item><item name="android:layout_height">56dp</item><item name="android:background">@drawable/key</item><item name="android:scaleType">center</item></style>
-    <style name="Arrow"><item name="android:layout_width">64dp</item><item name="android:layout_height">64dp</item><item name="android:background">@drawable/press</item><item name="android:scaleType">center</item></style>
+    <style name="Ask" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorBackground">@color/panel</item><item name="android:windowBackground">@drawable/sheet</item><item name="android:colorAccent">@color/accent</item></style>
+    <style name="Key"><item name="android:layout_width">0dp</item><item name="android:layout_weight">1</item><item name="android:layout_height">56dp</item><item name="android:background">@drawable/key</item><item name="android:scaleType">center</item></style>
+    <style name="Arrow"><item name="android:layout_width">72dp</item><item name="android:layout_height">72dp</item><item name="android:background">@drawable/press</item><item name="android:scaleType">center</item></style>
     <style name="Pill"><item name="android:layout_height">48dp</item><item name="android:background">@drawable/pill</item><item name="android:textColor">@color/pilltext</item><item name="android:gravity">center</item><item name="android:textSize">15sp</item><item name="android:clickable">true</item><item name="android:focusable">true</item></style>
 </resources>
