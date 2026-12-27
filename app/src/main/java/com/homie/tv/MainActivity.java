@@ -21,7 +21,7 @@ public final class MainActivity extends Activity implements Homie.View {
         homie = Homie.get(this);
         state = findViewById(R.id.state); tv = findViewById(R.id.tv); lang = findViewById(R.id.lang); log = findViewById(R.id.log); mic = findViewById(R.id.mic);
         free = findViewById(R.id.free); scroll = findViewById(R.id.scroll); empty = findViewById(R.id.empty); pad = findViewById(R.id.pad);
-        mic.setOnClickListener(v -> { if (homie.busy) homie.stopAll(); else if (homie.remote.connected() || mayHear()) homie.tapToTalk(); });
+        mic.setOnClickListener(v -> { if (homie.inCall) homie.hangUp(); else if (homie.busy) homie.stopAll(); else if (homie.remote.connected() || mayHear()) homie.tapToTalk(); });
         free.setOnClickListener(v -> {
             if (!homie.handsFree && !mayHear()) return;
             Intent i = new Intent(this, HomieService.class);
@@ -111,8 +111,9 @@ public final class MainActivity extends Activity implements Homie.View {
 
     @Override public void state(String s) {
         boolean ears = s.equals("Listening");
-        mic.mode(ears, homie.busy);
-        state.setText(!s.equals("Ready") ? s : homie.handsFree ? "Say Hey Homie, or tap" : "Tap to talk"); state.setTextColor(getColor(R.color.soft));
+        mic.mode(ears, homie.busy, homie.inCall);
+        findViewById(R.id.chips).setVisibility(homie.inCall || pad.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
+        state.setText(!s.equals("Ready") && !s.startsWith("Say ") ? homie.inCall && ears ? "Go on, I'm listening" : s : homie.handsFree ? "Say Hey Homie, or tap to call" : "Tap to call"); state.setTextColor(getColor(R.color.soft));
     }
     @Override public void tv(String s, boolean ok) { tv.setText(s); tv.setCompoundDrawablesRelativeWithIntrinsicBounds(ok ? R.drawable.dot_on : R.drawable.dot_off, 0, 0, 0); }
     @Override public void hearing(String s) { if (!s.isEmpty()) { state.setText(s); state.setTextColor(getColor(R.color.text)); } }

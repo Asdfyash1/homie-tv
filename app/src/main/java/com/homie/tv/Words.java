@@ -147,6 +147,49 @@ final class Words {
     private static final java.util.regex.Pattern HEARD = java.util.regex.Pattern.compile("^(?:hey|hay|hi) (?:how many|how me|how meni|how mani|homing|hominy|home me|home ie|honey|hobby|romy)(?: |$)(.*)$");
     private static final java.util.regex.Pattern AGAIN = java.util.regex.Pattern.compile("^.*\\b(?:i said|i mean|i meant|i told|kaadu|కాదు)\\b ?(\\S.*)$");
 
+    private static final Set<String> FILL = new HashSet<>(Arrays.asList("ok okay now then please just go move scroll the a to bit little and more side again it once come konchem jarupu ఇంకా కొంచెం".split(" ")));
+    private static final Set<String> THAT = new HashSet<>(Arrays.asList("play open select choose pick that this the one video number a ok okay yes yeah please it now adi pettu".split(" ")));
+    private static final Map<String, String> WAY = new HashMap<>(); private static final Map<String, Integer> NTH = new HashMap<>();
+    static {
+        String[] d = "left left right right up up down down edama left kudi right paina up paiki up kinda down kindaki down kindiki down ఎడమ left ఎడమకి left కుడి right కుడికి right పైకి up పైన up కిందకి down కిందికి down కింద down".split(" ");
+        for (int i = 0; i < d.length; i += 2) WAY.put(d[i], d[i + 1]);
+        String[] n = "first second third fourth fifth sixth|1st 2nd 3rd 4th 5th 6th|modati rendo moodo nalugo aido aaro|మొదటి రెండో మూడో నాలుగో ఐదో ఆరో|మొదటిది రెండోది మూడోది నాలుగోది ఐదోది ఆరోది".split("\\|");
+        for (String l : n) { String[] w = l.split(" "); for (int i = 0; i < w.length; i++) NTH.put(w[i], i + 1); }
+    }
+
+    /** Short replies in a call that need no thinking: {what, detail, how many}, or null. */
+    static String[] quick(String cleaned) {
+        String[] w = cleaned.split(" ");
+        if (cleaned.matches("(please |ok |okay )?(go )?back")) return new String[]{"press", "back", "1"};
+        if (cleaned.matches("(ok |okay |yes |yeah )?(play|open|select|choose|pick|press)? ?(that|this|this one|that one|it|select|adi|idi)( only| one)?( pettu)?")) return new String[]{"press", "ok", "1"};
+        if (cleaned.matches("(no |not this |not that |play |show |put )*(another|another one|another video|different one|not this one|not this|something else|change the video|inkokati|inkoti|ఇంకోటి|ఇంకొకటి)( pettu| please| పెట్టు)?")) return new String[]{"another", "", "1"};
+        String way = null; int by = 0, times = 0; boolean fits = true;
+        for (String x : w) {
+            int d = NAMES.indexOf(x);
+            if (WAY.containsKey(x)) { if (way != null && !way.equals(WAY.get(x))) fits = false; way = WAY.get(x); times++; }
+            else if (x.matches("[1-9]")) by = Integer.parseInt(x);
+            else if (d > 0) by = d;
+            else if (x.equals("some") || x.equals("few")) by = 2;
+            else if (!FILL.contains(x) && !x.equals("times") && !x.equals("time")) fits = false;
+        }
+        if (fits && way != null) return new String[]{"move", way, "" + Math.max(by, times)};
+        int n = 0; boolean number = Arrays.asList(w).contains("number");
+        for (String x : w) {
+            int k = NTH.getOrDefault(x, 0);
+            if (k == 0 && number && x.matches("[1-9]")) k = Integer.parseInt(x);
+            if (k == 0 && number && !x.equals("one")) k = Math.max(0, NAMES.indexOf(x));
+            if (k > 0) { if (n > 0) return null; n = k; } else if (!THAT.contains(x)) return null;
+        }
+        if (n == 0 && cleaned.matches(".*number one")) n = 1;
+        return n == 0 ? null : new String[]{"pick", "", "" + n};
+    }
+
+    /** Ends a call. */
+    static boolean bye(String cleaned) { return cleaned.matches("(ok |okay |thanks |thank you )*(bye|bye bye|goodbye|good bye|hang up|end call|end the call|cut the call|that'?s all|that'?s it|that is all|nothing|stop listening|chalu|బై|చాలు)( homie| thanks| thank you| bye)*"); }
+
+    /** Only a sound of agreement: nothing to do. */
+    static boolean nod(String cleaned) { return cleaned.matches("(ok|okay|yes|yeah|hmm|hm|good|nice|super|thanks|thank you|సరే|sare)( ok| okay| good| homie)*"); }
+
     /** "Play something": any good one will do. */
     static boolean anything(String cleaned) { return (" " + cleaned + " ").matches(".* (something|anything|some|any|edaina|ఏదైనా|ఏదైన) .*"); }
 

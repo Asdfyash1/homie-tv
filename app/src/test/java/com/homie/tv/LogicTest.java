@@ -62,6 +62,14 @@ public class LogicTest {
         assertNull(Tube.best(new java.util.ArrayList<>(), "x", false));
         assertTrue(Words.anything("play something in youtube")); assertFalse(Words.anything("play doraemon"));
     }
+    private static String q(String s) { String[] a = Words.quick(Words.clean(s)); return a == null ? "-" : String.join(" ", a).replace("  ", " "); }
+    @Test public void inACall() {
+        assertEquals("pick 2", q("okay play that second one")); assertEquals("pick 3", q("the third video")); assertEquals("pick 2", q("number two")); assertEquals("pick 1", q("number one"));
+        assertEquals("move left 2", q("move some left")); assertEquals("move left 1", q("left")); assertEquals("move down 2", q("okay to move some down")); assertEquals("move right 3", q("right right right")); assertEquals("move down 1", q("కిందకి"));
+        assertEquals("press ok 1", q("play this one")); assertEquals("press ok 1", q("select")); assertEquals("press back 1", q("go back")); assertEquals("another 1", q("play another one"));
+        for (String s : new String[]{"play doraemon", "volume up", "1433", "play the second season of friends", "play", "play one", "turn it down", "open youtube", "okay", "play 658"}) assertEquals(s, "-", q(s));
+        assertTrue(Words.bye("okay bye homie")); assertTrue(Words.bye("that's all")); assertFalse(Words.bye("play bye bye song")); assertTrue(Words.nod("okay")); assertFalse(Words.nod("okay play it"));
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));

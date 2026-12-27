@@ -26,7 +26,9 @@ final class Pilot {
     private final Tv tv; private final Eyes eyes = new Eyes(); private final Host host; private final SharedPreferences prefs;
     volatile boolean stop, any; // any: they left the choice to Homie
 
-    Pilot(Context c, Tv t, Host h) { tv = t; host = h; prefs = c.getSharedPreferences("s", 0); }
+    private final java.io.File last; // the latest picture read, to see what went wrong
+
+    Pilot(Context c, Tv t, Host h) { last = new java.io.File(c.getExternalFilesDir(null), "last.png"); tv = t; host = h; prefs = c.getSharedPreferences("s", 0); }
 
     void run(List<JSONObject> steps) throws Exception {
         stop = false;
@@ -49,6 +51,7 @@ final class Pilot {
             case "move": return "Move " + s.optString("dir") + " " + s.optInt("by", 1);
             case "press": return Map.of("chup", "Next channel", "chdown", "Previous channel", "forward", "Skip forward", "rewind", "Skip back").getOrDefault(s.optString("key"), "Press " + s.optString("key"));
             case "select": return "Select " + s.optString("name");
+            case "another": return "Another one";
             case "find": return "Look for " + s.optString("name");
             case "type": return "Type " + s.optString("text");
             case "mute": return "Mute";
@@ -72,6 +75,7 @@ final class Pilot {
             case "move": slowly(Map.of("up", 19, "down", 20, "left", 21, "right", 22).get(s.getString("dir")), s.optInt("by", 1)); break;
             case "press": press(s.getString("key")); break;
             case "select": select(s.getString("name")); break;
+            case "another": another(); break;
             case "find": find(s.getString("name")); break;
             case "type": type(s.getString("text")); break;
             default: throw new Stuck("Which one do you mean?");
@@ -93,7 +97,7 @@ final class Pilot {
     Screen look() throws Exception {
         String f = front();
         // These draw their own screen and describe nothing, so look at the picture.
-        if (f.equals(APPS.get("youtube")) || f.equals(APPS.get("netflix"))) return eyes.read(tv.picture());
+        if (f.equals(APPS.get("youtube")) || f.equals(APPS.get("netflix"))) { byte[] p = tv.picture(); try (java.io.OutputStream o = new java.io.FileOutputStream(last)) { o.write(p); } catch (java.io.IOException ignored) { } return eyes.read(p); }
         for (int i = 0; ; i++) {
             String x = tv.sh("rm -f /data/local/tmp/homie.xml; uiautomator dump /data/local/tmp/homie.xml >/dev/null 2>&1; cat /data/local/tmp/homie.xml 2>/dev/null; rm -f /data/local/tmp/homie.xml", 25);
             if (x.contains("</hierarchy>") || i == 1) {
@@ -211,15 +215,28 @@ final class Pilot {
         else if (!f.equals(APPS.get("youtube")) || !watch(title)) search(title, true);
     }
 
+    private List<Tube.Video> found = new ArrayList<>();
+
+    private void another() throws Exception {
+        if (found.isEmpty() || !front().equals(APPS.get("youtube"))) throw new Stuck("Another what? Tell me a name.");
+        start(found.remove(0));
+    }
+
+    private void start(Tube.Video v) throws Exception {
+        host.say(v.title);
+        tv.sh("am start -a android.intent.action.VIEW -d 'https://www.youtube.com/watch?v=" + v.id + "' " + APPS.get("youtube"));
+    }
+
     /** Opens the right video itself, so an advert in the results can't be picked. False: YouTube couldn't be asked. */
     private boolean watch(String title) throws Exception {
         Tube.Video v;
-        try { v = Tube.best(Tube.search(title), title, any); } catch (Exception e) { android.util.Log.w("Homie", "youtube: " + e); return false; }
+        title = title.replaceAll("(?i)^(some|any|a) ", "");
+        List<Tube.Video> l;
+        try { l = Tube.search(title); v = Tube.best(l, title, any); } catch (Exception e) { android.util.Log.w("Homie", "youtube: " + e); return false; }
         if (v == null) return false;
         if (stop) throw new Stuck("Stopped.");
         android.util.Log.i("Homie", "youtube " + title + " -> " + v.id + " " + v.title);
-        host.say(v.title);
-        tv.sh("am start -a android.intent.action.VIEW -d 'https://www.youtube.com/watch?v=" + v.id + "' " + APPS.get("youtube"));
+        l.remove(v); found = l; start(v);
         return true;
     }
 
@@ -264,7 +281,9 @@ final class Pilot {
         if (i != null) { choose(s, i); return; }
         if (!s.seen && !s.items.isEmpty() || n < 0) throw new Lost("I can't tell which one that is. Say its name.");
         // Screens read from a picture: count from the item that is selected now.
-        if (n > 1) slowly(22, n - 1);
+        if (s.seen && (s.focus == null || s.focus.b < s.h / 5)) { keys(20, 1); pause(700); s = look(); }
+        int left = s.focus == null ? 0 : Math.max(0, (int) ((s.focus.l - s.h * .15) / Math.max(1, s.focus.r - s.focus.l))), go = n - 1 - left; // things to the left of the selected one
+        if (go != 0) slowly(go > 0 ? 22 : 21, Math.abs(go));
         pause(400); guard(s, ""); keys(23, 1);
     }
 

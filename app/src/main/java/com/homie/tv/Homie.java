@@ -45,7 +45,12 @@ final class Homie implements Pilot.Host {
         }).start();
     }
     @Override public void say(String s) { line(s, false); }
-    private void speak(String s) { if (canSpeak) voice.setLanguage(new Locale(s.matches("(?s).*[\u0C00-\u0C7F].*") ? "te" : "en", "IN")); if (canSpeak) voice.speak(s, TextToSpeech.QUEUE_FLUSH, null, "h"); }
+    private void speak(String s) { speak(s, false); }
+    private void speak(String s, boolean after) {
+        if (!canSpeak || s.isEmpty()) return;
+        voice.setLanguage(new Locale(s.matches("(?s).*[\u0C00-\u0C7F].*") ? "te" : "en", "IN"));
+        voice.speak(s, after ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH, null, "h");
+    }
 
     @Override public boolean confirm(String q) {
         if (view == null) { line("Open the app to confirm: " + q, true); speak("Open the app to confirm."); return false; }
@@ -54,47 +59,97 @@ final class Homie implements Pilot.Host {
         try { return f.get(30, TimeUnit.SECONDS); } catch (Exception e) { return false; }
     }
 
-    /** Runs a command in words. */
-    void command(String said) { command(said, true); }
-
-    /** sure: the user typed or tapped. After the wake word it may be the TV talking, so odd sentences do nothing. */
-    void command(String said, boolean sure) {
-        String c = Words.clean(said), w = Words.afterWake(said);
-        String cmd = Words.corrected(w == null ? c : w);
+    /** Runs one typed or tapped command. */
+    void command(String said) {
+        String cmd = plain(said);
         if (cmd.isEmpty()) return;
+        busy = true;
+        work.execute(() -> { try { act(cmd, true, false); } finally { rest(); } });
+    }
+
+    private static String plain(String said) { String w = Words.afterWake(said); return Words.corrected(w == null ? Words.clean(said) : w); }
+
+    private static List<JSONObject> quick(String cmd) throws JSONException {
+        String[] q = Words.quick(cmd);
+        if (q == null) return null;
+        JSONObject o = new JSONObject().put("do", q[0]); int n = Integer.parseInt(q[2]);
+        if (q[0].equals("press")) o.put("key", q[1]); else if (q[0].equals("move")) o.put("dir", q[1]).put("by", n); else if (q[0].equals("pick")) o.put("n", n);
+        return new ArrayList<>(List.of(o));
+    }
+
+    /**
+     * Understands and does one command. sure: the user is surely talking to Homie; otherwise odd sentences (maybe the TV's own sound) do nothing.
+     * Returns the last thing done ("play", "search", ...), "" when it only answered or failed, null when it wasn't meant for the TV.
+     */
+    private String act(String cmd, boolean sure, boolean inThisCall) {
         keep("me", cmd); show(v -> v.heard(cmd));
         busy = true;
-        work.execute(() -> {
-            long t = SystemClock.elapsedRealtime();
-            try {
-                state("Thinking");
-                boolean smarter = smart.here(), ponder = smarter && Words.ponder(cmd); pilot.any = Words.anything(cmd);
-                List<JSONObject> steps = null;
+        long t = SystemClock.elapsedRealtime();
+        try {
+            state("Thinking");
+            boolean smarter = smart.here(), ponder = smarter && Words.ponder(cmd); pilot.any = Words.anything(cmd);
+            List<JSONObject> steps = quick(cmd);
+            if (steps == null) {
                 if (!ponder) try { steps = brain.think(cmd); } catch (JSONException e) { if (!smarter) throw new Pilot.Stuck("I didn't get that. Say it another way."); }
                 boolean chat = steps != null && steps.isEmpty();
                 if (smarter && !(chat && !sure) && (steps == null || chat || steps.get(0).optString("do").equals("ask"))) {
                     steps = ask(cmd);
-                    if (steps.isEmpty()) return;
+                    if (steps.isEmpty()) return "";
                 }
-                android.util.Log.i("Homie", "think ms " + (SystemClock.elapsedRealtime() - t) + " steps " + steps);
-                if (steps.isEmpty()) { line("That didn't sound like a TV command.", true); return; }
-                state("Working");
-                try { pilot.run(steps); }
-                catch (Pilot.Lost e) {
-                    if (!smarter || pilot.stop) throw e;
-                    line(e.getMessage() + " Trying another way.", true);
-                    List<JSONObject> again = ask(cmd + ". That failed: " + e.getMessage());
-                    if (again.isEmpty()) return;
-                    pilot.run(again);
-                }
-                tvState = "TV connected"; tvOk = true; show(v -> v.tv(tvState, true));
-                line("Done", false);
-            } catch (Exception e) {
-                String m = e.getMessage() == null ? "Something went wrong." : e.getMessage();
-                android.util.Log.w("Homie", "failed " + m);
-                line(m, true); speak(m);
-            } finally { busy = false; state(handsFree ? "Say \"Hey Homie\"" : "Ready"); }
-        });
+            }
+            android.util.Log.i("Homie", "think ms " + (SystemClock.elapsedRealtime() - t) + " steps " + steps);
+            if (steps.isEmpty()) { line("That didn't sound like a TV command.", true); return null; }
+            if (inThisCall && !inCall) return "";
+            state("Working");
+            try { pilot.run(steps); }
+            catch (Pilot.Lost e) {
+                if (!smarter || pilot.stop) throw e;
+                line(e.getMessage() + " Trying another way.", true);
+                List<JSONObject> again = ask(cmd + ". That failed: " + e.getMessage());
+                if (again.isEmpty() || inThisCall && !inCall) return "";
+                pilot.run(again); steps = again;
+            }
+            tvState = "TV connected"; tvOk = true; show(v -> v.tv(tvState, true));
+            return steps.get(steps.size() - 1).optString("do");
+        } catch (Exception e) {
+            String m = e.getMessage() == null ? "Something went wrong." : e.getMessage();
+            android.util.Log.w("Homie", "failed " + m);
+            line(m, true); if (!inThisCall || inCall) speak(m);
+            return "";
+        } finally { busy = false; }
+    }
+
+    // ---- a call: say it once, then just keep talking
+
+    volatile boolean inCall;
+
+    void hangUp() { inCall = false; pilot.stop = true; if (canSpeak) voice.stop(); if (remote.listening()) remote.finish(); if (google.listening()) google.finish(); rest(); }
+
+    private void call(boolean nearOther, boolean tappedMic) throws Exception {
+        inCall = true;
+        boolean sure = tappedMic, playing = false; int quiet = 0;
+        try {
+            while (inCall) {
+                Thread.sleep(canSpeak ? 200 : 0);
+                for (int i = 0; i < 150 && inCall && canSpeak && voice.isSpeaking(); i++) Thread.sleep(100); // don't listen to our own voice
+                if (!inCall) return;
+                String said = hear(nearOther);
+                if (!inCall || said == null) return;
+                if (said.trim().isEmpty()) { if (playing || !sure || ++quiet > 1) return; continue; }
+                quiet = 0;
+                String cmd = plain(said);
+                if (cmd.isEmpty()) { sure = true; speak("Yes?"); continue; } // only "Hey Homie"
+                if (Words.bye(cmd)) { keep("me", cmd); show(v -> v.heard(cmd)); speak("Bye."); return; }
+                if (Words.nod(cmd)) { if (playing) return; continue; }
+                boolean s = sure && !playing;
+                String did = work.submit(() -> act(cmd, s, true)).get();
+                if (did == null) return; // probably the TV talking
+                sure = true;
+                playing = List.of("play", "channel", "another", "pick").contains(did); // from now on the microphone also hears the film
+                if (did.equals("search")) { line("What should I play?", false); speak("What should I play?", true); }
+                else if (did.equals("open")) { line("It's open. What next?", false); speak("What next?", true); }
+            }
+        } finally { inCall = false; show(v -> v.level(0)); rest(); }
     }
 
     /** Asks the smart model, says its answer and returns its steps. */
@@ -136,14 +191,14 @@ final class Homie implements Pilot.Host {
             AudioRecord mic = null;
             try {
                 do {
-                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand(true, true, true); continue; }
+                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; call(true, true); continue; }
                     if (busy || canSpeak && voice.isSpeaking()) { mic = close(mic); Thread.sleep(150); continue; }
                     if (mic == null) mic = Ears.mic();
                     int where = wake.heard(mic, remote, ears, v -> show(x -> x.level(v)));
                     if (where == 0 || busy) continue;
                     android.util.Log.i("Homie", "wake word " + (where == 1 ? "here" : "other phone"));
                     mic = close(mic);
-                    hearCommand(where == 2, false, true);
+                    call(where == 2, false);
                 } while (ears.run && handsFree || tapped);
             } catch (Exception e) { line(e.getMessage() == null ? "I can't use the microphone." : e.getMessage(), true); state("Ready"); }
             finally { close(mic); show(v -> v.level(0)); }
@@ -153,40 +208,29 @@ final class Homie implements Pilot.Host {
 
     private static AudioRecord close(AudioRecord m) { if (m != null) { try { m.stop(); } catch (IllegalStateException ignored) { } m.release(); } return null; }
 
-    /** Google hears the command. Without Google, the small offline model does its best. */
-    private void hearCommand(boolean nearOther, boolean sure, boolean again) throws Exception {
+    /** One sentence, "" when nobody spoke, null when listening is impossible. Without Google, the small offline model does its best. */
+    private String hear(boolean nearOther) throws Exception {
         state("Listening");
-        String said;
-        // Tapped while another phone controls this one: that phone's microphone is the one near the user.
+        // While another phone controls this one, that phone's microphone is the one near the user.
         if (nearOther && remote.connected()) {
             try {
                 List<String> g = remote.listen(lang(), w -> show(v -> v.hearing(w)), l -> show(v -> v.level(l)));
-                said = Words.best(g);
-                android.util.Log.i("Homie", "remote " + lang() + " " + g + " -> " + said);
-                show(v -> v.level(0));
-                done(said, nearOther, sure, again);
-                return;
-            } catch (Remote.Told e) { line(e.getMessage(), true); rest(); return; }
+                android.util.Log.i("Homie", "remote " + lang() + " " + g);
+                return Words.best(g);
+            } catch (Remote.Told e) { line(e.getMessage(), true); return null; }
             catch (Remote.Gone e) { android.util.Log.w("Homie", "remote gone, using this phone's mic"); }
         }
+        if (!inCall) return null;
         try {
             List<String> g = google.listen(lang(), w -> show(v -> v.hearing(w)), l -> show(v -> v.level(l)));
-            said = Words.best(g);
-            android.util.Log.i("Homie", "google " + lang() + " " + g + " -> " + said);
+            android.util.Log.i("Homie", "google " + lang() + " " + g);
+            return Words.best(g);
         } catch (Google.Away e) {
             android.util.Log.w("Homie", "google away: " + e.getMessage());
             line(e.getMessage() + " Using the offline one.", true);
             AudioRecord m = Ears.mic();
-            try { short[] pcm = ears.sentence(m, 7000, v -> show(x -> x.level(v))); state("Understanding"); said = pcm == null ? "" : ears.write(pcm); } finally { close(m); }
+            try { short[] pcm = ears.sentence(m, 7000, v -> show(x -> x.level(v))); state("Understanding"); return pcm == null ? "" : ears.write(pcm); } finally { close(m); }
         }
-        show(v -> v.level(0));
-        done(said, nearOther, sure, again);
-    }
-
-    private void done(String said, boolean nearOther, boolean sure, boolean again) throws Exception {
-        if (said.trim().isEmpty()) { if (sure) line("I didn't hear anything.", true); rest(); }
-        else if (again && "".equals(Words.afterWake(said))) hearCommand(nearOther, sure, false); // only "Hey Homie": now the command
-        else command(said, sure);
     }
 
     /** Checks the engines on this phone without touching the TV. */
