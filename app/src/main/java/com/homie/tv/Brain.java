@@ -25,8 +25,12 @@ final class Brain {
     }
 
     synchronized void start() throws Exception {
-        if (server != null && server.isAlive() && healthy()) return;
+        boolean held = server != null && server.isAlive() && held();
+        if (server != null && server.isAlive() && !held && healthy()) return;
+        if (held) android.util.Log.i("Homie", file + " was held on the slow cores, starting it again");
         stop();
+        // A program started while this app is in the background stays on the slow cores for good, so wait until the app is let out.
+        for (int i = 0; i < 30 && slow(group("self")); i++) Thread.sleep(100);
         if (!model().exists()) throw new IOException("The command model isn't on this phone yet.");
         String lib = ctx.getApplicationInfo().nativeLibraryDir;
         ProcessBuilder p = new ProcessBuilder(lib + "/libhomie_llm.so", "-m", model().getPath(), "--host", "127.0.0.1", "--port", "" + port,
@@ -42,6 +46,18 @@ final class Brain {
         }
         stop();
         throw new IOException("The command model took too long to start.");
+    }
+
+    private static String group(String pid) {
+        try (BufferedReader r = new BufferedReader(new FileReader("/proc/" + pid + "/cpuset"))) { String l = r.readLine(); return l == null ? "" : l; } catch (IOException e) { return ""; }
+    }
+
+    static boolean slow(String group) { return group.startsWith("/background") || group.startsWith("/restricted") || group.startsWith("/system-background"); }
+
+    /** Is the model kept on the slow cores although this app no longer is? */
+    private boolean held() {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("pid=(\\d+)").matcher(String.valueOf(server));
+        return m.find() && slow(group(m.group(1))) && !slow(group("self"));
     }
 
     synchronized void stop() { if (server != null) server.destroy(); server = null; }
@@ -67,11 +83,16 @@ final class Brain {
         c.setRequestProperty("Authorization", "Bearer " + secret);
         q.put("temperature", 0).put("cache_prompt", true);
         try (OutputStream o = c.getOutputStream()) { o.write(q.toString().getBytes(StandardCharsets.UTF_8)); }
-        try (InputStream in = c.getInputStream()) {
+        try (InputStream in = answer(c)) {
             ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
             return new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8)).getString("content");
         }
+    }
+
+    private InputStream answer(HttpURLConnection c) throws IOException {
+        try { return c.getInputStream(); }
+        catch (SocketTimeoutException e) { stop(); throw new IOException("That took me too long. Say it again."); } // a fresh start, not a queue of old questions
     }
 
     /** If one number was said and the answer has a different one, the said number wins. */

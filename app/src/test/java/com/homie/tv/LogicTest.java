@@ -102,6 +102,7 @@ public class LogicTest {
         assertEquals("{1432=Star Maa Movies HD, 1433=Star Maa Movies, 1435=Star Maa Gold}", s.channels(1433).toString()); assertTrue(s.channels(1404).isEmpty());
         assertEquals("maa=1433\nstar maa gold=1435", Pilot.withNames("maa=1433", java.util.Map.of(1433, "Star Maa Movies", 1435, "Star Maa Gold")));
     }
+    @Test public void slowCores() { assertTrue(Brain.slow("/background")); assertFalse(Brain.slow("/foreground")); assertFalse(Brain.slow("/top-app")); assertFalse(Brain.slow("")); }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));
