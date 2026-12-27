@@ -142,7 +142,34 @@ final class Words {
     private static final java.util.regex.Pattern PONDER = java.util.regex.Pattern.compile("^(who|what|when|why|how|which|where|suggest|recommend|tell me)\\b.*|.*\\b(suggest|recommend|funny|bored|anything|something|edaina|edanna|emaina|manchi)\\b.*|.*(ఎవరు|ఏంటి|ఏమిటి|ఏదైనా|మంచి|ఏం చూడాలి).*");
 
     /** Questions and wishes that need thought, not a plain command. */
-    static boolean ponder(String cleaned) { return PONDER.matcher(cleaned).matches(); }
+    static boolean ponder(String cleaned) { return PONDER.matcher(cleaned).matches() || chat(cleaned); }
+
+    private static Set<String> set(String s) { return new HashSet<>(Arrays.asList(s.split(" "))); }
+    private static final Set<String> TV = set("ad ads open play channel search volume sound mute unmute netflix youtube hotstar jio jiotv tv ott prime movie movies song songs video watch pause stop skip press click select settings increase decrease reduce cinema paata paatalu pettu chey cheyi cheyyi penchu tagginchu marchu aapu aapandi chudali choodali ఓపెన్ పెట్టు చెయ్యి చేయి పెంచు తగ్గించు మార్చు ఆపు ప్లే ఛానల్ టీవీ సౌండ్ వాల్యూమ్ సినిమా పాట పాటలు");
+    private static final java.util.regex.Pattern CHAT = java.util.regex.Pattern.compile("(?:hi+|hello|helo|hey|good (?:morning|night|evening|afternoon)|thanks|thank you|bro|i|i'?m|im|my|you|u|your|are|do|did|am|is|can you talk|nenu|naaku|naku|nuvvu|nuvu|ela|em|emi|bagunnava|నేను|నాకు|నువ్వు|హాయ్|హలో|ఎలా)(?: .*)?");
+
+    /** Talk between people, with nothing about the TV in it. */
+    static boolean chat(String cleaned) {
+        if (!CHAT.matcher(cleaned).matches() || cleaned.matches(".*[0-9].*")) return false;
+        for (String w : cleaned.split(" ")) if (TV.contains(w)) return false;
+        return true;
+    }
+
+    private static final Set<String> KEY = set("press click select choose pick hit tap button enter back home play pause stop resume start continue open forward rewind next previous prev skip cursor scroll move left right up down aapu aapandi aapey aagu venakki venakku mundu munduku nokku pettu ఆపు ఆపండి వెనక్కి ముందుకు హోమ్ ఓకే నొక్కు ప్లే పెట్టు");
+
+    /** The model wants to press buttons although nothing said sounds like a button. */
+    static boolean wildGuess(String cleaned, List<String> steps) {
+        for (String s : steps) if (!s.equals("press") && !s.equals("move")) return false;
+        String[] w = cleaned.split(" ");
+        for (String x : w) if (KEY.contains(x) || WAY.containsKey(x) || w.length < 3 && x.matches("ok|okay")) return false;
+        return !steps.isEmpty();
+    }
+
+    /** Only makes sense together with what was said before. */
+    static boolean follow(String cleaned) {
+        if (cleaned.matches(".*\\b(on|off|up|down|volume|sound|mute|unmute|louder|[0-9]{2,4})\\b.*")) return false;
+        return (" " + cleaned + " ").matches("(?: no| not) .*|.* (?:again|same|it|instead|before|earlier|previous|(?:other|older|old|newer|new|first|that) one|malli|ade|adhe|మళ్ళీ|మళ్లీ|అదే) .*");
+    }
 
     private static final java.util.regex.Pattern HEARD = java.util.regex.Pattern.compile("^(?:hey|hay|hi) (?:how many|how me|how meni|how mani|homing|hominy|home me|home ie|honey|hobby|romy)(?: |$)(.*)$");
     private static final java.util.regex.Pattern AGAIN = java.util.regex.Pattern.compile("^.*\\b(?:i said|i mean|i meant|i told|kaadu|కాదు)\\b ?(\\S.*)$");

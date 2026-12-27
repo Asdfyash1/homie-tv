@@ -99,6 +99,7 @@ The token is stored only on your phone. Never put it in code or share it, becaus
 
 - **Your voice, while Homie listens to a command,** goes to Android's speech service on the phone, usually Google's.
 - **What you ask to play on YouTube** goes to YouTube, to find the video.
+- **Homie remembers the last 20 messages with each person,** only on the phone. Say "forget our chat" to clear them.
 - **If you set up the Telegram bot,** Telegram sees what you write to it and Homie's answers.
 - The command models, the wake word and reading the TV's screen all run on the phone. Homie has no server and no account.
 

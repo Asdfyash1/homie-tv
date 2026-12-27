@@ -103,6 +103,22 @@ public class LogicTest {
         assertEquals("maa=1433\nstar maa gold=1435", Pilot.withNames("maa=1433", java.util.Map.of(1433, "Star Maa Movies", 1435, "Star Maa Gold")));
     }
     @Test public void slowCores() { assertTrue(Brain.slow("/background")); assertFalse(Brain.slow("/foreground")); assertFalse(Brain.slow("/top-app")); assertFalse(Brain.slow("")); }
+    @Test public void chatting() {
+        for (String x : new String[]{"hi bro", "hello", "i am sad today", "you are smart", "how are you", "nenu bagunna", "నాకు బోర్ కొడుతోంది"}) assertTrue(x, Words.ponder(x));
+        for (String x : new String[]{"hi bro play 1404", "you open youtube", "i want to watch pushpa movie", "sound penchu", "1404", "zee telugu pettu", "off the tv"}) assertFalse(x, Words.chat(x));
+        java.util.List<String> press = java.util.List.of("move", "press");
+        assertTrue(Words.wildGuess("bro that is so funny", press)); assertTrue(Words.wildGuess("ok bro see you", press));
+        for (String x : new String[]{"press ok", "ok", "go back", "move left and select", "aapu", "ఆపు", "pause the video"}) assertFalse(x, Words.wildGuess(x, press));
+        assertFalse(Words.wildGuess("bro louder", java.util.List.of("volume"))); assertFalse(Words.wildGuess("hello", java.util.List.of()));
+        for (String x : new String[]{"play it again", "same channel", "the older one", "no the tamil version", "malli pettu"}) assertTrue(x, Words.follow(x));
+        for (String x : new String[]{"turn it off", "play 1404 again", "open youtube", "sound it up"}) assertFalse(x, Words.follow(x));
+    }
+    @Test public void memory() throws Exception {
+        java.util.List<String[]> l = new java.util.ArrayList<>();
+        for (int i = 0; i < 57; i++) { l.add(new String[]{"" + i, "a"}); l = Talk.trim(l); assertTrue(l.size() <= 10); assertEquals("" + i, l.get(l.size() - 1)[0]); }
+        org.json.JSONObject a = new org.json.JSONObject(Talk.answer("He said \"hi\"\nok", java.util.List.of(new org.json.JSONObject().put("do", "channel").put("number", 1404))));
+        assertEquals("He said \"hi\" ok", a.getString("say")); assertEquals(1404, a.getJSONArray("steps").getJSONObject(0).getInt("number"));
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));

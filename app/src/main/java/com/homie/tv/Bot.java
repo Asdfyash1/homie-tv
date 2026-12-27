@@ -19,7 +19,7 @@ final class Bot {
     static final class Msg { long id, chat, from, date; String text = "", button = "", buttonId = ""; boolean direct; }
     static final class Refused extends IOException { final int code; Refused(int c, String m) { super(m); code = c; } }
 
-    private static final String HELP = "Send me what you want on the TV, in English or Telugu. For example:\nopen jiotv and play 1404\nplay folk songs in youtube\nplay zee telugu\nsound penchu\nskip the ad\n\nOr send a YouTube link and it plays on the TV.\nSend stop to stop what I'm doing.";
+    private static final String HELP = "Send me what you want on the TV, in English or Telugu. For example:\nopen jiotv and play 1404\nplay folk songs in youtube\nplay zee telugu\nsound penchu\nskip the ad\n\nOr send a YouTube link and it plays on the TV.\nSend stop to stop what I'm doing, or forget our chat to clear what I remember.";
     private final SharedPreferences prefs; private final Homie homie;
     private volatile Thread loop; private volatile HttpURLConnection waiting;
     private String code = ""; private long codeEnds, lockedUntil; private int wrong;
@@ -53,7 +53,7 @@ final class Bot {
     static boolean looksRight(String token) { return token.matches("[0-9]{6,15}:[A-Za-z0-9_-]{30,60}"); }
 
     /** A new bot starts with nobody linked. */
-    void setToken(String t) { stop(); prefs.edit().clear().putString("token", t).commit(); }
+    void setToken(String t) { stop(); homie.talk.clear(); prefs.edit().clear().putString("token", t).commit(); }
 
     /** For ten minutes, whoever sends this code to the bot is linked. */
     synchronized String openDoor() { code = String.format(Locale.US, "%06d", new SecureRandom().nextInt(1000000)); codeEnds = System.currentTimeMillis() + 600000; wrong = 0; lockedUntil = 0; return code; }
@@ -125,7 +125,7 @@ final class Bot {
         call("sendChatAction", new JSONObject().put("chat_id", m.chat).put("action", "typing"), 15000, false);
         if (m.text.contains("://") && Tube.link(m.text) == null) { send(m.chat, "I can only play links to YouTube videos."); return; }
         job.acquire(240000);
-        homie.fromAfar(shorten(m.text), q -> ask(m, q), s -> {
+        homie.fromAfar(m.from, shorten(m.text), q -> ask(m, q), s -> {
             try { send(m.chat, s); } catch (Exception e) { android.util.Log.w("Homie", "telegram reply: " + e.getMessage()); }
             finally { try { job.release(); } catch (RuntimeException ignored) { } } // it may have run out by itself
         });
