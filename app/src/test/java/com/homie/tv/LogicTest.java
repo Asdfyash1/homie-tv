@@ -54,6 +54,17 @@ public class LogicTest {
         assertEquals(700, Eyes.focus(px, w, h)[0], 12);
     }
     @Test public void wholePicture() { assertTrue(Tv.whole(new byte[]{1, 'I', 'E', 'N', 'D', 1, 2, 3, 4})); assertFalse(Tv.whole(new byte[]{1, 'I', 'E', 'N', 'D', 1})); }
+    @Test public void whatGoogleWrote() {
+        assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
+        assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));
+    }
+    private static Screen.Item at(String l, int x, int y) { Screen.Item i = new Screen.Item(); i.label = l; i.l = x; i.t = y; i.r = x + 80; i.b = y + 30; return i; }
+    @Test public void channelBox() {
+        Screen s = new Screen(); assertNull(s.channelBox());
+        s.items.add(at("Channel", 1016, 165)); s.items.add(at("3143|", 1089, 160)); assertEquals("3143", s.channelBox());
+        s.items.clear(); s.items.add(at("Channel 314", 1016, 165)); assertEquals("314", s.channelBox());
+        s.items.clear(); s.items.add(at("1433 : Star Maa Movies", 330, 630)); assertNull(s.channelBox());
+    }
     @Test public void whoThinks() {
         for (String yes : new String[]{"who is the hero in pushpa", "play something funny", "manchi cinema pettu", "ఏదైనా సినిమా పెట్టు"}) assertTrue(yes, Words.ponder(yes));
         for (String no : new String[]{"play 1433", "open youtube", "sound tagginchu", "play pushpa on netflix", "go home"}) assertFalse(no, Words.ponder(no));

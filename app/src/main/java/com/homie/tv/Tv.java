@@ -12,6 +12,7 @@ import java.util.concurrent.*;
 final class Tv {
     private final Context ctx;
     private AdbConnection link;
+    private AdbStream presser;
     private Socket sock;
     String ip;
 
@@ -48,7 +49,7 @@ final class Tv {
     synchronized void close() {
         try { if (link != null) link.close(); } catch (Exception ignored) { }
         try { if (sock != null) sock.close(); } catch (Exception ignored) { }
-        link = null; sock = null;
+        link = null; sock = null; presser = null;
     }
 
     private static boolean open(String host, int ms) {
@@ -85,6 +86,39 @@ final class Tv {
     }
 
     String sh(String cmd) throws Exception { return sh(cmd, 15); }
+
+    /** Presses keys at once, one after another. Starting "input" takes this TV 1.5 seconds per key, so a small helper stays ready instead. */
+    synchronized void keys(int gap, int... codes) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (int c : codes) b.append(' ').append(c);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            connect();
+            try {
+                if (presser == null) {
+                    byte[] jar; try (InputStream in = ctx.getAssets().open("keys.jar")) { jar = new byte[in.available()]; new DataInputStream(in).readFully(jar); }
+                    once("echo " + android.util.Base64.encodeToString(jar, android.util.Base64.NO_WRAP) + " | base64 -d > /data/local/tmp/homie-keys.jar", 10);
+                    presser = link.open("exec:CLASSPATH=/data/local/tmp/homie-keys.jar app_process / Keys 2>&1");
+                    waitFor(presser, "ready", 12);
+                }
+                presser.write((gap + b.toString() + "\n").getBytes(StandardCharsets.UTF_8), true);
+                waitFor(presser, "ok", 5 + gap * codes.length / 1000);
+                return;
+            } catch (Exception e) { android.util.Log.w("Homie", "key helper: " + e); close(); }
+        }
+        sh("input keyevent" + b, 30);
+    }
+
+    private static void waitFor(AdbStream st, String word, int seconds) throws Exception {
+        ExecutorService one = Executors.newSingleThreadExecutor();
+        try {
+            String got = one.submit(() -> {
+                StringBuilder b = new StringBuilder();
+                while (b.indexOf(word) < 0 && b.length() < 400) b.append(new String(st.read(), StandardCharsets.UTF_8));
+                return b.toString();
+            }).get(seconds, TimeUnit.SECONDS);
+            if (!got.contains(word)) throw new IOException(got);
+        } finally { one.shutdownNow(); }
+    }
 
     /** A picture of the TV screen (PNG). */
     synchronized byte[] picture() throws Exception {

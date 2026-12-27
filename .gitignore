@@ -10,3 +10,4 @@ app/src/main/jniLibs/
 app/libs/
 app/src/main/assets/wake/*.onnx
 app/src/main/assets/wake/tokens.txt
+app/src/main/assets/keys.jar

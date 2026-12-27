@@ -98,6 +98,17 @@ final class Screen {
         return k >= 0 && k < use.size() ? use.get(k) : null;
     }
 
+    /** The digits in JioTV's "Channel" box at the right of the screen, or null when it isn't open. */
+    String channelBox() {
+        Item label = null;
+        for (Item i : items) {
+            Matcher m = Pattern.compile("(?i)channel\\W*([0-9]{1,4}).*").matcher(i.label);
+            if (i.l > h && i.t < h / 3) { if (m.matches()) return m.group(1); if (i.label.equalsIgnoreCase("channel")) label = i; }
+        }
+        if (label != null) for (Item i : items) if (i.l > label.l && Math.abs(i.y() - label.y()) < h / 20) { Matcher m = Pattern.compile("([0-9]{1,4}).*").matcher(i.label); if (m.matches()) return m.group(1); }
+        return null;
+    }
+
     private static final Pattern RISKY = Pattern.compile("\\b(buy|rent|pay|payment|purchase|subscribe|delete|remove|uninstall|reset|erase|format|sign in|sign out|log out|password|install|forget|add account)\\b");
     static boolean risky(String label) { return RISKY.matcher(Words.key(label)).find(); }
     boolean signIn() { String k = Words.key(all); return k.contains("sign in with") || k.contains("saved password"); }

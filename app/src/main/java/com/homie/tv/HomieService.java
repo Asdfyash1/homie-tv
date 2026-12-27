@@ -9,7 +9,7 @@ public final class HomieService extends Service {
     private PowerManager.WakeLock lock;
 
     @Override public int onStartCommand(Intent i, int f, int id) {
-        if (i != null && "stop".equals(i.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        if (i != null && "stop".equals(i.getAction())) { getSharedPreferences("s", 0).edit().putBoolean("free", false).apply(); stopSelf(); return START_NOT_STICKY; }
         NotificationManager n = getSystemService(NotificationManager.class);
         n.createNotificationChannel(new NotificationChannel("ears", "Hands-free listening", NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
@@ -18,7 +18,7 @@ public final class HomieService extends Service {
                 .setContentText("The microphone is on").setContentIntent(open).addAction(new Notification.Action.Builder(null, "Turn off", stop).build()).build());
         if (lock == null) { lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "homie:ears"); lock.acquire(); }
         Homie.get(this).setHandsFree(true);
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override public void onDestroy() { Homie.get(this).setHandsFree(false); if (lock != null) lock.release(); super.onDestroy(); }

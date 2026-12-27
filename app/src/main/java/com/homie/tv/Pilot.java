@@ -80,20 +80,10 @@ final class Pilot {
 
     // ---- helpers
 
-    void keys(int code, int times) throws Exception {
-        StringBuilder b = new StringBuilder("input keyevent");
-        for (int i = 0; i < times; i++) b.append(' ').append(code);
-        tv.sh(b.toString(), 30);
-    }
+    void keys(int code, int times) throws Exception { int[] c = new int[times]; Arrays.fill(c, code); tv.keys(80, c); }
 
-    /** One press at a time. Pressed all at once, the TV drops a repeated key: 1433 became 143. */
-    private void slowly(int... codes) throws Exception {
-        StringBuilder b = new StringBuilder();
-        for (int c : codes) b.append(b.length() == 0 ? "" : "; sleep 0.2; ").append("input keyevent ").append(c);
-        tv.sh(b.toString(), 40);
-    }
-
-    private void slowly(int code, int times) throws Exception { int[] c = new int[times]; Arrays.fill(c, code); slowly(c); }
+    /** With a small gap, so the TV counts every press of a repeated key. */
+    private void slowly(int code, int times) throws Exception { int[] c = new int[times]; Arrays.fill(c, code); tv.keys(250, c); }
 
     private void press(String k) throws Exception {
         if (k.equals("ok")) { Screen s = look(); guard(s, s.focus == null ? "" : s.focus.label); }
@@ -192,7 +182,19 @@ final class Pilot {
     private void digits(int n) throws Exception {
         String f = front();
         if (!f.equals(JIO) && !f.contains("ottnavigator")) launch(JIO);
-        slowly(String.valueOf(n).chars().map(c -> 7 + c - '0').toArray());
+        int[] codes = String.valueOf(n).chars().map(c -> 7 + c - '0').toArray();
+        for (int i = 0; i < 3; i++) {
+            tv.keys(220, codes);
+            pause(300);
+            Screen s = eyes.read(tv.picture());
+            String box = s.channelBox();
+            boolean none = Words.key(s.all).contains("no channels found");
+            if (box == null || box.equals("" + n) && !none) return;
+            // A number stays in JioTV's box until it is erased: Back takes away one digit.
+            slowly(4, box.length()); pause(400);
+            if (box.equals("" + n)) throw new Stuck("There is no channel " + n + ".");
+        }
+        throw new Stuck("The TV didn't take the number " + n + ".");
     }
 
     private void mute(boolean want) throws Exception {

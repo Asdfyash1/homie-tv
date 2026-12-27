@@ -22,21 +22,35 @@ final class Wake {
         return spotter = new KeywordSpotter(ctx.getAssets(), c);
     }
 
-    /** Waits until the wake words are said. False when it was told to stop. */
-    boolean heard(AudioRecord mic, Ears ears, Ears.Level level) {
-        KeywordSpotter k = spotter(); OnlineStream s = k.createStream("");
-        short[] buf = new short[1600]; float[] f = new float[1600];
+    /** One microphone: quiet, far voices are made louder before listening. */
+    private static final class Ear {
+        final OnlineStream s; private double peak = .02;
+        Ear(KeywordSpotter k) { s = k.createStream(""); }
+        float[] louder(short[] pcm) {
+            float[] f = new float[pcm.length]; double p = 0;
+            for (int i = 0; i < f.length; i++) { f[i] = pcm[i] / 32768f; p = Math.max(p, Math.abs(f[i])); }
+            peak = Math.max(p, peak * .93);
+            float g = (float) Math.min(30, .5 / Math.max(peak, .004));
+            for (int i = 0; i < f.length; i++) f[i] = Math.max(-1, Math.min(1, f[i] * g));
+            return f;
+        }
+    }
+
+    /** Waits for the wake words on this phone's microphone and the other phone's. 0: told to stop, 1: heard here, 2: heard there. */
+    int heard(AudioRecord mic, Remote remote, Ears ears, Ears.Level level) {
+        KeywordSpotter k = spotter(); Ear here = new Ear(k), there = new Ear(k); short[] buf = new short[1600];
         try {
             while (ears.run && !ears.poke) {
                 int got = 0;
-                while (got < buf.length) { int r = mic.read(buf, got, buf.length - got); if (r <= 0) return false; got += r; }
-                double sum = 0;
-                for (int i = 0; i < got; i++) { f[i] = buf[i] / 32768f; sum += f[i] * f[i]; }
-                level.at((float) Math.min(1, Math.sqrt(sum / got) * 8));
-                if (feed(k, s, f)) return true;
+                while (got < buf.length) { int r = mic.read(buf, got, buf.length - got); if (r <= 0) return 0; got += r; }
+                double sum = 0; for (short v : buf) sum += v * (double) v;
+                level.at((float) Math.min(1, Math.sqrt(sum / got) / 4000));
+                if (feed(k, here.s, here.louder(buf))) return remote.connected() ? 2 : 1;
+                remote.overhear(true);
+                for (short[] p; (p = remote.air.poll()) != null; ) if (feed(k, there.s, there.louder(p))) return 2;
             }
-            return false;
-        } finally { s.release(); }
+            return 0;
+        } finally { here.s.release(); there.s.release(); }
     }
 
     private static boolean feed(KeywordSpotter k, OnlineStream s, float[] f) {

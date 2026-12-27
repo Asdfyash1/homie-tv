@@ -27,7 +27,7 @@ public final class MainActivity extends Activity implements Homie.View {
             Intent i = new Intent(this, HomieService.class);
             boolean on = !homie.handsFree;
             if (on) startForegroundService(i); else stopService(i);
-            free(on);
+            getSharedPreferences("s", 0).edit().putBoolean("free", on).apply(); free(on);
         });
         tv.setOnClickListener(v -> { tv("Looking for the TV", false); homie.checkTv(); });
         EditText box = findViewById(R.id.box); View send = findViewById(R.id.send);
@@ -83,7 +83,9 @@ public final class MainActivity extends Activity implements Homie.View {
     }
 
     @Override protected void onResume() {
-        super.onResume(); homie.view = this; free(homie.handsFree); state(homie.now); tv(homie.tvState, homie.tvOk);
+        super.onResume(); homie.view = this;
+        if (!homie.handsFree && getSharedPreferences("s", 0).getBoolean("free", true) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { startForegroundService(new Intent(this, HomieService.class)); free(true); }
+        else free(homie.handsFree); state(homie.now); tv(homie.tvState, homie.tvOk);
         log.removeAllViews();
         synchronized (homie.story) { for (String[] s : homie.story) row(s[0], s[1]); }
         if (!homie.tvOk) homie.checkTv();

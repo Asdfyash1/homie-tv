@@ -34,6 +34,10 @@ jobs:
           curl -fsSL --retry 3 $O/kws-models/$N.tar.bz2 -o /tmp/w/m.bz2; echo "68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6  /tmp/w/m.bz2" | sha256sum -c
           tar xjf /tmp/w/m.bz2 -C /tmp/w; cd /tmp/w/$N; S=epoch-13-avg-2-chunk-16-left-64
           cp encoder-$S.int8.onnx $A/encoder.onnx; cp decoder-$S.onnx $A/decoder.onnx; cp joiner-$S.int8.onnx $A/joiner.onnx; cp tokens.txt $A/
+      - name: Build the TV key helper
+        run: |
+          P=$(ls -d $ANDROID_HOME/platforms/android-3[45] | tail -1); B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          mkdir -p /tmp/k && javac --release 8 -cp $P/android.jar -d /tmp/k tvkeys/Keys.java && $B/d8 --min-api 28 --lib $P/android.jar --output app/src/main/assets/keys.jar /tmp/k/*.class; ls -l app/src/main/assets/keys.jar
       - name: Test and build
         env: { KEYSTORE_PASS: '${{ secrets.KEYSTORE_PASS }}', KEYSTORE_B64: '${{ secrets.KEYSTORE_B64 }}' }
         run: |

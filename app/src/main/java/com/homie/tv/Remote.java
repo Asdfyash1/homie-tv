@@ -41,13 +41,33 @@ final class Remote {
         t.setDaemon(true); t.start();
     }
 
+    /** Sound from the other phone while it waits for "Hey Homie". */
+    final BlockingQueue<short[]> air = new ArrayBlockingQueue<>(30);
+    private volatile LocalSocket asked;
+
+    /** Asks the other phone to send its sound, or to stop. Safe to call again and again. */
+    void overhear(boolean on) {
+        LocalSocket s = link;
+        if (on ? s == null || s == asked : asked == null) return;
+        try { send(on ? "W 1" : "W 0"); asked = on ? s : null; } catch (Gone e) { asked = null; }
+        air.clear();
+    }
+
+    private void hear(String b64) {
+        try {
+            byte[] b = Base64.decode(b64, Base64.NO_WRAP); short[] p = new short[b.length / 2];
+            java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(p);
+            if (!air.offer(p)) { air.poll(); air.offer(p); }
+        } catch (IllegalArgumentException ignored) { }
+    }
+
     boolean connected() { return link != null; }
     boolean listening() { return listening; }
 
     private void read(LocalSocket s) {
         try {
             BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-            for (String l; (l = r.readLine()) != null; ) if (s == link && l.length() < 8000) in.offer(l);
+            for (String l; (l = r.readLine()) != null; ) if (s == link && l.length() < 8000) { if (l.startsWith("M ")) hear(l.substring(2)); else in.offer(l); }
         } catch (IOException ignored) { }
         if (link == s) { link = null; in.offer("X"); android.util.Log.i("Homie", "remote mic left"); }
         try { s.close(); } catch (IOException ignored) { }
@@ -66,7 +86,7 @@ final class Remote {
     }
 
     List<String> listen(String lang, Consumer<String> words, Ears.Level level) throws Exception {
-        in.clear();
+        in.clear(); asked = null; // the other phone stops sending sound while it listens
         listening = true;
         try {
             send("L " + lang);

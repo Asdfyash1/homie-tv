@@ -60,7 +60,7 @@ final class Homie implements Pilot.Host {
     /** sure: the user typed or tapped. After the wake word it may be the TV talking, so odd sentences do nothing. */
     void command(String said, boolean sure) {
         String c = Words.clean(said), w = Words.afterWake(said);
-        String cmd = w == null ? c : w;
+        String cmd = Words.corrected(w == null ? c : w);
         if (cmd.isEmpty()) return;
         keep("me", cmd); show(v -> v.heard(cmd));
         busy = true;
@@ -125,7 +125,7 @@ final class Homie implements Pilot.Host {
 
     void setHandsFree(boolean on) {
         handsFree = on;
-        if (on) { if (listening == null || !listening.isAlive()) listen(); state("Say \"Hey Homie\""); } else { ears.run = false; state("Ready"); }
+        if (on) { if (listening == null || !listening.isAlive()) listen(); state("Say \"Hey Homie\""); } else { ears.run = false; new Thread(() -> remote.overhear(false)).start(); state("Ready"); }
     }
 
     private void rest() { state(handsFree ? "Say \"Hey Homie\"" : "Ready"); }
@@ -136,13 +136,14 @@ final class Homie implements Pilot.Host {
             AudioRecord mic = null;
             try {
                 do {
-                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand(true); continue; }
-                    if (busy || canSpeak && voice.isSpeaking()) { Thread.sleep(150); continue; }
+                    if (tapped) { mic = close(mic); tapped = false; ears.poke = false; hearCommand(true, true, true); continue; }
+                    if (busy || canSpeak && voice.isSpeaking()) { mic = close(mic); Thread.sleep(150); continue; }
                     if (mic == null) mic = Ears.mic();
-                    if (!wake.heard(mic, ears, v -> show(x -> x.level(v))) || busy) continue;
-                    android.util.Log.i("Homie", "wake word");
+                    int where = wake.heard(mic, remote, ears, v -> show(x -> x.level(v)));
+                    if (where == 0 || busy) continue;
+                    android.util.Log.i("Homie", "wake word " + (where == 1 ? "here" : "other phone"));
                     mic = close(mic);
-                    hearCommand(false);
+                    hearCommand(where == 2, false, true);
                 } while (ears.run && handsFree || tapped);
             } catch (Exception e) { line(e.getMessage() == null ? "I can't use the microphone." : e.getMessage(), true); state("Ready"); }
             finally { close(mic); show(v -> v.level(0)); }
@@ -153,17 +154,17 @@ final class Homie implements Pilot.Host {
     private static AudioRecord close(AudioRecord m) { if (m != null) { try { m.stop(); } catch (IllegalStateException ignored) { } m.release(); } return null; }
 
     /** Google hears the command. Without Google, the small offline model does its best. */
-    private void hearCommand(boolean tappedMic) throws Exception {
+    private void hearCommand(boolean nearOther, boolean sure, boolean again) throws Exception {
         state("Listening");
         String said;
         // Tapped while another phone controls this one: that phone's microphone is the one near the user.
-        if (tappedMic && remote.connected()) {
+        if (nearOther && remote.connected()) {
             try {
                 List<String> g = remote.listen(lang(), w -> show(v -> v.hearing(w)), l -> show(v -> v.level(l)));
                 said = Words.best(g);
                 android.util.Log.i("Homie", "remote " + lang() + " " + g + " -> " + said);
                 show(v -> v.level(0));
-                if (said.trim().isEmpty()) { line("I didn't hear anything.", true); rest(); } else command(said, tappedMic);
+                done(said, nearOther, sure, again);
                 return;
             } catch (Remote.Told e) { line(e.getMessage(), true); rest(); return; }
             catch (Remote.Gone e) { android.util.Log.w("Homie", "remote gone, using this phone's mic"); }
@@ -179,7 +180,13 @@ final class Homie implements Pilot.Host {
             try { short[] pcm = ears.sentence(m, 7000, v -> show(x -> x.level(v))); state("Understanding"); said = pcm == null ? "" : ears.write(pcm); } finally { close(m); }
         }
         show(v -> v.level(0));
-        if (said.trim().isEmpty()) { line("I didn't hear anything.", true); rest(); } else command(said, tappedMic);
+        done(said, nearOther, sure, again);
+    }
+
+    private void done(String said, boolean nearOther, boolean sure, boolean again) throws Exception {
+        if (said.trim().isEmpty()) { if (sure) line("I didn't hear anything.", true); rest(); }
+        else if (again && "".equals(Words.afterWake(said))) hearCommand(nearOther, sure, false); // only "Hey Homie": now the command
+        else command(said, sure);
     }
 
     /** Checks the engines on this phone without touching the TV. */
@@ -191,7 +198,7 @@ final class Homie implements Pilot.Host {
                 if (hey.exists()) { long t = SystemClock.elapsedRealtime(); boolean h = wake.inWav(java.nio.file.Files.readAllBytes(hey.toPath())); android.util.Log.i("Homie", "TEST wake " + h + " ms " + (SystemClock.elapsedRealtime() - t)); }
                 if (pic.exists()) {
                     long t = SystemClock.elapsedRealtime(); Screen s = new Eyes().read(java.nio.file.Files.readAllBytes(pic.toPath()));
-                    android.util.Log.i("Homie", "TEST eyes ms " + (SystemClock.elapsedRealtime() - t) + " focus " + (s.focus == null ? "none" : s.focus.l + "," + s.focus.t + "," + s.focus.r + "," + s.focus.b) + " | " + s.all.replace('\n', '|'));
+                    android.util.Log.i("Homie", "TEST eyes ms " + (SystemClock.elapsedRealtime() - t) + " focus " + "box " + s.channelBox() + " " + (s.focus == null ? "none" : s.focus.l + "," + s.focus.t + "," + s.focus.r + "," + s.focus.b) + " | " + s.all.replace('\n', '|'));
                 }
                 if (w.exists()) { long t = SystemClock.elapsedRealtime(); String s = ears.hear(w); android.util.Log.i("Homie", "TEST heard ms " + (SystemClock.elapsedRealtime() - t) + " " + s); }
                 if (text.startsWith("?")) { // the smart model alone; nothing reaches the TV

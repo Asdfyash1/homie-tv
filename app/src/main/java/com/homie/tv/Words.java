@@ -144,9 +144,17 @@ final class Words {
     /** Questions and wishes that need thought, not a plain command. */
     static boolean ponder(String cleaned) { return PONDER.matcher(cleaned).matches(); }
 
+    private static final java.util.regex.Pattern HEARD = java.util.regex.Pattern.compile("^(?:hey|hay|hi) (?:how many|how me|how meni|how mani|homing|hominy|home me|home ie|honey|hobby|romy)(?: |$)(.*)$");
+    private static final java.util.regex.Pattern AGAIN = java.util.regex.Pattern.compile("^.*\\b(?:i said|i mean|i meant|i told|kaadu|కాదు)\\b ?(\\S.*)$");
+
+    /** "You put 3143, I said 1433" means 1433. */
+    static String corrected(String cleaned) { java.util.regex.Matcher m = AGAIN.matcher(cleaned); return m.matches() ? m.group(1).trim() : cleaned; }
+
     /** Text after the wake words, or null when they were not said. */
     static String afterWake(String s) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:\\S+ )?(?:(?:hey|hay|hi|he|a|హే|హాయ్) ?)?(?:homie|homey|homi|homy|home e|hommie|హోమీ|హోమి|హోమ్లీ)(?: |$)(.*)$").matcher(clean(s));
+        if (m.matches()) return m.group(1).trim();
+        m = HEARD.matcher(clean(s)); // what Google writes when it hears "Hey Homie"
         return m.matches() ? m.group(1).trim() : null;
     }
 
