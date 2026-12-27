@@ -1,5 +1,5 @@
 name: Build phone model
-on: { push: { branches: [main], paths: [.github/workflows/model.yml] }, workflow_dispatch: {} }
+on: { workflow_dispatch: {} } # by hand only: the app checks the exact file in the release
 permissions: { contents: write }
 jobs:
   model:
