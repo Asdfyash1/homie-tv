@@ -7,6 +7,7 @@ jobs:
     timeout-minutes: 45
     env: { LLAMA: b13688, GH_TOKEN: '${{ github.token }}', TAG: model-round3 }
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: |
@@ -28,4 +29,6 @@ jobs:
           python llama.cpp/convert_hf_to_gguf.py merged --outtype f16 --outfile f16.gguf 2>&1 | tail -2
           LD_LIBRARY_PATH=bin bin/llama-quantize f16.gguf tv.gguf Q8_0 | tail -2
           sha256sum tv.gguf; ls -l tv.gguf
+          gh release download $TAG -R $GITHUB_REPOSITORY -p round3.json
+          LD_LIBRARY_PATH=bin python -X utf8 train/check.py tv.gguf round3.json
           gh release upload $TAG tv.gguf -R $GITHUB_REPOSITORY --clobber
