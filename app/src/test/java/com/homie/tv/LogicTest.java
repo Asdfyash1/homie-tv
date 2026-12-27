@@ -113,6 +113,10 @@ public class LogicTest {
         for (String x : new String[]{"play it again", "same channel", "the older one", "no the tamil version", "malli pettu"}) assertTrue(x, Words.follow(x));
         for (String x : new String[]{"turn it off", "play 1404 again", "open youtube", "sound it up"}) assertFalse(x, Words.follow(x));
     }
+    @Test public void onlyTalking() {
+        for (String x : new String[]{"hi bro", "what is my name", "my name is ravi and i like prabhas", "i am feeling low today", "who is the hero in pushpa movie", "how many days in a week", "why is the sky blue"}) assertTrue(x, Words.talk(x));
+        for (String x : new String[]{"play 1404", "suggest a movie for me", "what can i see here", "what should i watch", "no the older one", "sound penchu", "i want to watch pushpa", "who is on the screen"}) assertFalse(x, Words.talk(x));
+    }
     @Test public void memory() throws Exception {
         java.util.List<String[]> l = new java.util.ArrayList<>();
         for (int i = 0; i < 57; i++) { l.add(new String[]{"" + i, "a"}); l = Talk.trim(l); assertTrue(l.size() <= 10); assertEquals("" + i, l.get(l.size() - 1)[0]); }

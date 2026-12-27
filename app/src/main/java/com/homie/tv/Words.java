@@ -155,6 +155,15 @@ final class Words {
         return true;
     }
 
+    /** Only talking or asking: the answer is words, nothing for the TV to do. */
+    static boolean talk(String cleaned) {
+        if (cleaned.matches(".*\\b(see|screen|showing|here|playing|watch)\\b.*")) return false;
+        if (chat(cleaned) || cleaned.matches("(who|whose|when|why|how (many|much|old|big|tall|far|long|is|are|was|were|do|does|did))\\b.*")) return true;
+        if (!cleaned.matches("(what|which|where|tell me)\\b.*")) return false;
+        for (String w : cleaned.split(" ")) if (TV.contains(w)) return false;
+        return true;
+    }
+
     private static final Set<String> KEY = set("press click select choose pick hit tap button enter back home play pause stop resume start continue open forward rewind next previous prev skip cursor scroll move left right up down aapu aapandi aapey aagu venakki venakku mundu munduku nokku pettu ఆపు ఆపండి వెనక్కి ముందుకు హోమ్ ఓకే నొక్కు ప్లే పెట్టు");
 
     /** The model wants to press buttons although nothing said sounds like a button. */

@@ -20,7 +20,7 @@ final class Talk {
     }
 
     synchronized void add(String who, String said, String say, List<JSONObject> steps) {
-        List<String[]> l = past(who); l.add(new String[]{cut(said), answer(say, steps)});
+        List<String[]> l = past(who); l.add(new String[]{said.length() > 340 ? said.substring(0, 340) : said, answer(say, steps)});
         JSONArray a = new JSONArray(); for (String[] x : trim(l)) a.put(new JSONArray(Arrays.asList(x)));
         SharedPreferences.Editor e = prefs.edit();
         if (!prefs.contains(who) && prefs.getAll().size() >= PEOPLE) e.clear();
