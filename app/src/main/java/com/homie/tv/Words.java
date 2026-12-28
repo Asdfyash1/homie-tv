@@ -199,6 +199,7 @@ final class Words {
     /** A clear order, which the small trained model does at once. Everything else is for the one that thinks. */
     static boolean order(String cleaned) {
         String s = " " + cleaned + " ";
+        if (cleaned.matches("(?:please |ok |just )*(?:click|press|hit|tap|select|push) (?:on )?(?:the )?(?:retry|try again|reload|refresh)(?: button)?")) return true;
         if (s.matches(".* (?:retry|again|malli|it|that|this|him|her|them|he|she|they|his|something|anything|some|any|one|these|those|because|so|good|nice|funny|everything|instead|not|dont|don't|edaina|emaina|manchi|too|undi|is|are|was|were|ekkuva|yekkuva|takkuva) .*")) return false;
         if (s.matches(".*(?<![0-9])[0-9]{2,4}(?![0-9]).*") && !s.matches(".* (?:what|how|why|who|when|plus|minus|times|into|years?|old|rupees|percent) .*")) return true;
         return cleaned.split(" ").length <= 8 && !cleaned.matches(ASKS) && ORDER.matcher(cleaned).matches();
