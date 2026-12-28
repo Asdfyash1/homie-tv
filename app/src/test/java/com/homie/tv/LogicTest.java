@@ -149,6 +149,12 @@ public class LogicTest {
         for (String x : new String[]{"dont increase the volume", "sound is too low", "play sound of music", "turn it down"}) assertEquals(x, "-", q(x));
         assertEquals(23, Pilot.level("- STREAM_MUSIC:\n Muted: false\n Max: 100\n Current: 2 (speaker): 23, 8 (headphone): 40\n Devices: speaker")); assertEquals(-1, Pilot.level("")); assertEquals(1, Words.apart("decease", "decrease"));
     }
+    @Test public void hearing() {
+        for (String x : new String[]{"grandma cant hear", "grandpa cant hear the news", "i can't hear anything", "chaala takkuva sound undi", "konchem takkuva sound undi", "em matladutunnaro vinapadatledu", "sound is too low", "volume is very less"}) assertEquals(x, "louder", Words.hears(x));
+        for (String x : new String[]{"sound baaga ekkuva undi", "sound ekkuva ayindi", "its too loud", "its so loud my ears hurt", "volume is too high"}) assertEquals(x, "quieter", Words.hears(x));
+        for (String x : new String[]{"i am feeling low today", "kids are sleeping", "i cant hear the doorbell because of tv", "play low volume songs", "hi bro", "did you hear the news", "today is less work"}) assertNull(x, Words.hears(x));
+        assertEquals("root ::= \"{\\\"need\\\":\\\"louder\\\",\\\"say\\\":\\\"\" text \"\\\"}\"\ntext ::= x", Smart.only("root ::= a FIX \ntext ::= x", "louder"));
+    }
     @Test public void directOrders() {
         assertTrue(Words.broken("Network error | Retry")); assertFalse(Words.broken("How to retry an exam | Eega")); assertTrue(Words.trouble("not coming only yaar"));
         String g = Smart.repair("root ::= \"pause\" FIX \ntext ::= [a-z]\n", "Network error | Retry"); assertTrue(g.contains("\"Retry\"")); assertTrue(g.contains("talk")); assertFalse(g.contains("pause")); assertTrue(g.endsWith("\ntext ::= [a-z]\n"));

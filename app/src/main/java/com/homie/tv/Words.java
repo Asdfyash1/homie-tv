@@ -191,6 +191,14 @@ final class Words {
     /** An error with a button that tries again. */
     static boolean broken(String screen) { for (String x : screen.split("\\|")) if (key(x).matches("retry|try again|reload|refresh")) return true; return false; }
 
+    /** Somebody plainly can't hear it, or it is plainly too loud: "louder", "quieter" or null. */
+    static String hears(String cleaned) {
+        String s = " " + cleaned + " ";
+        if (s.matches(".* (?:because|over|dont|don't|make|want|you|play|open|channel) .*")) return null;
+        boolean up = s.matches("(?U).* (?:(?:cant|can't|cannot|can not|couldnt|couldn't|not able to|unable to|not) (?:\\w+ )?hear(?:ing)?|not audible|vinapadatledu|vinapadatle|vinabadatledu|vinipinchatledu|వినపడట్లేదు|వినిపించట్లేదు|(?:sound|volume|voice|audio) (?:\\w+ ){0,3}(?:low|less|soft|takkuva|thakkuva|తక్కువ)|(?:takkuva|thakkuva|low|less|తక్కువ) (?:\\w+ )?(?:sound|volume|voice|audio|సౌండ్)) .*"), down = s.matches("(?U).* (?:too loud|so loud|very loud|too noisy|(?:sound|volume|audio) (?:\\w+ ){0,3}(?:ekkuva|yekkuva|high|loud|ఎక్కువ)|(?:ekkuva|yekkuva|high|ఎక్కువ) (?:\\w+ )?(?:sound|volume|సౌండ్)) .*");
+        return up == down ? null : up ? "louder" : "quieter";
+    }
+
     /** Maybe a complaint about what the TV shows, so it is worth looking. */
     static boolean trouble(String cleaned) { return (" " + cleaned + " ").matches(".* (not|isnt|isn't|nothing|wrong|error|black|blank|stuck|stop|stopped|gone|retry|refresh|reload|try|again|fix|happen|happened|working|loading|buffering|raavatledu|ravatledu|raavatle|ravatle|raadam|raadu|ledu|malli|agipoindi|aagipoindi|avvatledu|internet|network|problem|why|screen|see|మళ్ళీ|మళ్లీ|రావట్లేదు|రావడం|లేదు|ఆగిపోయింది) .*"); }
 
