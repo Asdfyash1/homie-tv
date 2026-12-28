@@ -195,7 +195,7 @@ final class Words {
     static String hears(String cleaned) {
         String s = " " + cleaned + " ";
         if (s.matches(".* (?:because|over|dont|don't|make|want|you|play|open|channel) .*")) return null;
-        boolean up = s.matches("(?U).* (?:(?:cant|can't|cannot|can not|couldnt|couldn't|not able to|unable to|not) (?:\\w+ )?hear(?:ing)?|not audible|vinapadatledu|vinapadatle|vinabadatledu|vinipinchatledu|వినపడట్లేదు|వినిపించట్లేదు|(?:sound|volume|voice|audio) (?:\\w+ ){0,3}(?:low|less|soft|takkuva|thakkuva|తక్కువ)|(?:takkuva|thakkuva|low|less|తక్కువ) (?:\\w+ )?(?:sound|volume|voice|audio|సౌండ్)) .*"), down = s.matches("(?U).* (?:too loud|so loud|very loud|too noisy|(?:sound|volume|audio) (?:\\w+ ){0,3}(?:ekkuva|yekkuva|high|loud|ఎక్కువ)|(?:ekkuva|yekkuva|high|ఎక్కువ) (?:\\w+ )?(?:sound|volume|సౌండ్)) .*");
+        boolean up = s.matches(".* (?:(?:cant|can't|cannot|can not|couldnt|couldn't|not able to|unable to|not) (?:[^ ]+ )?hear(?:ing)?|not audible|vinapadatledu|vinapadatle|vinabadatledu|vinipinchatledu|వినపడట్లేదు|వినిపించట్లేదు|(?:sound|volume|voice|audio) (?:[^ ]+ ){0,3}(?:low|less|soft|takkuva|thakkuva|తక్కువ)|(?:takkuva|thakkuva|low|less|తక్కువ) (?:[^ ]+ )?(?:sound|volume|voice|audio|సౌండ్)) .*"), down = s.matches(".* (?:too loud|so loud|very loud|too noisy|(?:sound|volume|audio) (?:[^ ]+ ){0,3}(?:ekkuva|yekkuva|high|loud|ఎక్కువ)|(?:ekkuva|yekkuva|high|ఎక్కువ) (?:[^ ]+ )?(?:sound|volume|సౌండ్)) .*");
         return up == down ? null : up ? "louder" : "quieter";
     }
 
