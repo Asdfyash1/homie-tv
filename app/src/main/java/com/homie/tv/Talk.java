@@ -31,6 +31,7 @@ final class Talk {
     synchronized void clear() { prefs.edit().clear().apply(); }
 
     static List<String[]> trim(List<String[]> l) { return l.size() <= PAIRS ? l : new ArrayList<>(l.subList(l.size() - PAIRS / 2, l.size())); }
-    static String answer(String need, String say, List<JSONObject> steps) { return "{\"need\":\"" + need + "\",\"say\":" + JSONObject.quote(cut(say)).replace("\\/", "/") + ",\"steps\":" + new JSONArray(steps).toString().replace("\\/", "/") + "}"; }
+    /** In the same words the smart model uses. */
+    static String answer(String say, List<JSONObject> steps) { return "{\"need\":\"" + (steps.isEmpty() ? "talk" : "do") + "\",\"say\":" + JSONObject.quote(cut(say)).replace("\\/", "/") + (steps.isEmpty() ? "" : ",\"steps\":" + new JSONArray(steps).toString().replace("\\/", "/")) + "}"; }
     private static String cut(String s) { s = s.replace('\n', ' '); return s.length() > 160 ? s.substring(0, 160) : s; }
 }

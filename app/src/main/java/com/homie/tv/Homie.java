@@ -165,7 +165,7 @@ final class Homie implements Pilot.Host {
             android.util.Log.w("Homie", "failed " + m);
             line(m, true); if (!inThisCall || inCall) speak(m);
             return "";
-        } finally { busy = false; if (meant) talk.add(who, asked == null ? seen : asked, answered != null && (fine || done.isEmpty()) ? answered : Talk.answer(done.isEmpty() ? "talk" : "do", String.join(". ", turn.get()), done)); turn.remove(); }
+        } finally { busy = false; if (meant) talk.add(who, asked == null ? seen : asked, answered != null && (fine || done.isEmpty()) ? answered : Talk.answer(String.join(". ", turn.get()), done)); turn.remove(); }
     }
 
     // ---- a call: say it once, then just keep talking

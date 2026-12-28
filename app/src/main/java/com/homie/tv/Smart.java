@@ -12,7 +12,7 @@ final class Smart {
 
     private final Context ctx; private final Brain engine; private String start, grammar; private Map<String, String> telugu;
     /** For a greeting the model has no way to write a step for the TV. */
-    private static final String TALK = "root ::= \"{\\\"need\\\":\\\"talk\\\",\\\"say\\\":\\\"\" [^\"\\\\\\x00-\\x1f]{1,150} \"\\\",\\\"steps\\\":[]}\"";
+    private static final String TALK = "root ::= \"{\\\"need\\\":\\\"talk\\\",\\\"say\\\":\\\"\" [^\"\\\\\\x00-\\x1f]{1,90} \"\\\"}\"";
 
     Smart(Context c) { ctx = c; engine = new Brain(c, "smart.gguf", 18766, 3072); }
 
@@ -37,15 +37,35 @@ final class Smart {
         // word for word what the next message will find in the past, so the model needn't read it again
         String line = "App: " + plain(app) + "." + (screen.isEmpty() ? "" : " On screen: " + plain(screen) + ".") + plain(Words.reminder(said, past)) + " Said: " + plain(Words.gloss(said, telugu));
         String p = before + "<|im_start|>user\n" + line + REPLY;
-        JSONObject a = new JSONObject(engine.write(new JSONObject().put("prompt", p).put("n_predict", 200).put("grammar", talk ? TALK : grammar(grammar, screen)), 60000));
-        Answer r = new Answer(); r.line = line; r.need = a.getString("need"); r.say = a.optString("say").trim(); if (r.need.equals("talk")) r.say = Words.yours(said, r.say); r.steps = Brain.steps(a.getJSONArray("steps").toString());
+        String wrote = engine.write(new JSONObject().put("prompt", p).put("n_predict", 200).put("grammar", talk ? TALK : grammar(grammar, screen)), 60000);
+        JSONObject a = new JSONObject(wrote);
+        Answer r = new Answer(); r.line = line; r.need = a.getString("need"); String say = a.optString("say"); r.say = say.trim(); r.steps = steps(a);
+        if (r.need.equals("talk")) r.say = Words.yours(said, r.say);
+        r.raw = r.say.equals(say) ? wrote : Talk.answer(r.say, r.steps);
         for (Iterator<JSONObject> i = r.steps.iterator(); i.hasNext(); ) { // it may repeat a channel number, never make one up
             JSONObject s = i.next();
             if (s.has("number") && !known.toString().matches("(?s).*(?<![0-9])" + s.getInt("number") + "(?![0-9]).*")) { i.remove(); if (r.steps.isEmpty()) r.say = "I don't know that channel's number."; }
         }
-        r.raw = Talk.answer(r.need, r.say, r.steps);
         if (app.equals("jiotv")) live(r);
         return r;
+    }
+
+    /** What the TV does for each need. The model writes only what it had to choose, which keeps its answers short and quick. */
+    static List<JSONObject> steps(JSONObject a) throws JSONException {
+        String l;
+        switch (a.getString("need")) {
+            case "louder": l = "[{'do':'volume','dir':'up','by':5}]"; break;
+            case "quieter": l = "[{'do':'volume','dir':'down','by':5}]"; break;
+            case "pause": l = "[{'do':'press','key':'pause'}]"; break;
+            case "resume": l = "[{'do':'press','key':'play'}]"; break;
+            case "off": l = "[{'do':'off'}]"; break;
+            case "next": l = "[{'do':'another'}]"; break;
+            case "watch": return new ArrayList<>(List.of(new JSONObject().put("do", "open").put("app", "youtube"), new JSONObject().put("do", "play").put("title", a.getString("title"))));
+            case "fix": case "choose": return new ArrayList<>(List.of(new JSONObject().put("do", "select").put("name", a.getString("name"))));
+            case "do": return Brain.steps(a.getJSONArray("steps").toString());
+            default: return new ArrayList<>();
+        }
+        return Brain.steps(l);
     }
 
     /** Live TV can't be paused, and "another one" there is the next channel. */
@@ -64,7 +84,7 @@ final class Smart {
             if (!Words.key(x).matches("(.* )?(exit|close|cancel|back|dismiss|check|settings|help|report)( .*)?")) good.add(q);
         }
         if (error && !good.isEmpty()) all = good;
-        return g.replace(" FIX ", all.isEmpty() ? " " : " | \"{\\\"need\\\":\\\"" + (error ? "fix" : "choose") + "\\\",\\\"say\\\":\\\"\" text \"\\\",\\\"steps\\\":[{\\\"do\\\":\\\"select\\\",\\\"name\\\":\\\"\" (" + String.join(" | ", all) + ") \"\\\"}]}\" ");
+        return g.replace(" FIX ", all.isEmpty() ? " " : " | \"{\\\"need\\\":\\\"" + (error ? "fix" : "choose") + "\\\",\" \"\\\"name\\\":\\\"\" (" + String.join(" | ", all) + ") \"\\\",\" \"\\\"say\\\":\\\"\" text \"\\\"}\" ");
     }
 
     private static final String REPLY = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
