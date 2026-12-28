@@ -142,6 +142,14 @@ public class LogicTest {
         assertTrue(Smart.grammar("a FIX | b", "Eega Trailer | Morning Yoga").contains("choose")); assertEquals("a | b", Smart.grammar("a FIX | b", ""));
         Smart.Answer a = new Smart.Answer(); a.need = "pause"; a.steps.add(new org.json.JSONObject().put("do", "press").put("key", "pause")); Smart.live(a); assertEquals("mute", a.steps.get(0).getString("do")); assertEquals(1, a.steps.size());
     }
+    @Test public void directOrders() {
+        for (String x : new String[]{"click ok", "ur not clicking ok", "press again ok", "press gaian ok", "bro press the ok button"}) assertEquals(x, "press ok 1", q(x));
+        for (String x : new String[]{"retry", "try again", "yes retry", "hit retry on tv", "click on retry", "retry the channel"}) assertEquals(x, "select retry 1", q(x));
+        assertEquals("move down 1", q("like move down")); assertEquals("move left 2", q("bro move left 2 times"));
+        for (String x : new String[]{"dont press ok", "press ok and move left", "try again and play 1404", "like this song"}) assertEquals(x, "-", q(x));
+        Screen s = new Screen(); s.items.add(at("Network error while playing", 140, 293)); s.items.add(at("Retry", 618, 382)); assertEquals("Retry", s.retry().label); assertEquals("", s.on());
+        s.focus = at("", 600, 370); assertEquals("Retry", s.on()); s.items.remove(1); assertNull(s.retry());
+    }
     @Test public void whatGoogleWrote() {
         assertEquals("", Words.afterWake("hey how many")); assertEquals("play 1433", Words.afterWake("hey homing play 1433")); assertNull(Words.afterWake("how many channels"));
         assertEquals("1433", Words.corrected("you kept 3143 i said 1433")); assertEquals("play 1433", Words.corrected("play 1433"));

@@ -17,6 +17,7 @@ final class Screen {
     final List<Item> items = new ArrayList<>();
     Item focus;
     String all = "";
+    boolean hidden; // the app lets nobody look
     boolean seen; int h = 720; // seen: read from a picture
 
     static Screen parse(String xml) throws Exception {
@@ -113,6 +114,17 @@ final class Screen {
         }
         return found;
     }
+
+    /** The name of what is selected now, or "". Titles sit in or just below their picture. */
+    String on() {
+        if (focus == null) return "";
+        String l = focus.label;
+        if (l.trim().isEmpty()) for (Item i : items) if (i.label.trim().length() > 2 && i.x() >= focus.l && i.x() <= focus.r && i.y() >= focus.t && i.y() <= focus.b + h / 9) { l = i.label; break; }
+        l = l.replace('\n', ' ').trim(); return l.length() > 80 ? l.substring(0, 80) : l;
+    }
+
+    /** The button that tries again after an error, or null. */
+    Item retry() { for (String n : new String[]{"retry", "try again", "reload", "refresh"}) for (Item i : items) if (Words.key(i.label).equals(n)) return i; return null; }
 
     /** The Skip button of an advert, or null. */
     Item skip() { for (Item i : items) if (i.t > h / 2 && Words.key(i.label).matches("skip( ads?)?( [0-9l]+.*)?")) return i; return null; }

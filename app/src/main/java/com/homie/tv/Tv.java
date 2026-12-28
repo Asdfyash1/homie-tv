@@ -120,18 +120,23 @@ final class Tv {
         } finally { one.shutdownNow(); }
     }
 
+    /** The app on the TV doesn't allow pictures of its screen, as Netflix does. */
+    static final class Hidden extends IOException { Hidden() { super("This app hides its screen from me."); } }
+
     /** A picture of the TV screen (PNG). */
     synchronized byte[] picture() throws Exception {
         connect();
         // The pause keeps the line open until the last piece has been read.
-        AdbStream st = link.open("exec:screencap -p; sleep 1");
+        AdbStream st = link.open("exec:screencap -p 2>/dev/null || echo HIDDEN; sleep 1");
         ExecutorService one = Executors.newSingleThreadExecutor();
         try {
-            return one.submit(() -> {
+            byte[] pic = one.submit(() -> {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
-                while (true) { o.write(st.read()); byte[] b = o.toByteArray(); if (whole(b)) return b; }
+                while (true) { o.write(st.read()); byte[] b = o.toByteArray(); if (whole(b)) return b; if (b.length < 20 && new String(b, StandardCharsets.UTF_8).startsWith("HIDDEN")) return new byte[0]; }
             }).get(20, TimeUnit.SECONDS);
-        } catch (Exception e) { close(); throw new IOException("I couldn't look at the TV screen."); }
+            if (pic.length == 0) throw new Hidden();
+            return pic;
+        } catch (Hidden e) { throw e; } catch (Exception e) { close(); throw new IOException("I couldn't look at the TV screen."); }
         finally { one.shutdownNow(); try { st.close(); } catch (Exception ignored) { } }
     }
 

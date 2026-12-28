@@ -80,7 +80,7 @@ final class Homie implements Pilot.Host {
             show(v -> v.tv(tvState, tvOk));
         }).start();
     }
-    @Override public void say(String s) { line(s, false); }
+    @Override public void say(String s) { if (!s.isEmpty()) line(s, false); }
     private void speak(String s) { speak(s, false); }
     private void speak(String s, boolean after) {
         if (!canSpeak || s.isEmpty() || afar.get() != null) return;
@@ -115,7 +115,7 @@ final class Homie implements Pilot.Host {
         String[] q = Words.quick(cmd);
         if (q == null) return null;
         JSONObject o = new JSONObject().put("do", q[0]); int n = Integer.parseInt(q[2]);
-        if (q[0].equals("press")) o.put("key", q[1]); else if (q[0].equals("move")) o.put("dir", q[1]).put("by", n); else if (q[0].equals("pick")) o.put("n", n); else if (q[0].equals("skip")) o.put("ad", q[1].equals("ad"));
+        if (q[0].equals("press")) o.put("key", q[1]); else if (q[0].equals("move")) o.put("dir", q[1]).put("by", n); else if (q[0].equals("select")) o.put("name", q[1]); else if (q[0].equals("pick")) o.put("n", n); else if (q[0].equals("skip")) o.put("ad", q[1].equals("ad"));
         return new ArrayList<>(List.of(o));
     }
 
@@ -159,6 +159,7 @@ final class Homie implements Pilot.Host {
                 pilot.run(again); steps = again; done = again;
             }
             tvState = "TV connected"; tvOk = true; show(v -> v.tv(tvState, true));
+            if (!inThisCall && !pilot.stop) pilot.check(steps); // in a call the next sentence is already coming
             fine = true; return steps.get(steps.size() - 1).optString("do");
         } catch (Exception e) {
             String m = e.getMessage() == null ? "Something went wrong." : e.getMessage();

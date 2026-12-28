@@ -242,8 +242,13 @@ final class Words {
     }
 
     /** Short replies in a call that need no thinking: {what, detail, how many}, or null. */
-    static String[] quick(String cleaned) {
+    static String[] quick(String said) {
+        // "like move down", "bro click ok": the order is what follows
+        String cleaned = said.replaceFirst("^(?:(?:like|bro|anna|dude|man|yaar|no|so|now|then|please|ok|okay|just|i said|can you|could you|you|u) )+(?=(?:move|go|press|click|hit|tap|select|scroll|up|down|left|right|back|retry|try|skip)\\b)", "");
         String[] w = cleaned.split(" ");
+        boolean dont = (" " + said + " ").matches(".* (?:dont|don't|do not|never|stop) .*"), more = (" " + said + " ").matches(".* (?:and|then|move|play|open|search|type|volume|channel|song|movie|[0-9]+) .*");
+        if (!dont && !more && w.length <= 7 && cleaned.matches("(?:.* )?(?:click|press|hit|tap|push)(?:ing|ed)? (?:.* )?(?:ok|okay)(?: .*)?")) return new String[]{"press", "ok", "1"};
+        if (!dont && !(" " + said + " ").matches(".* (?:and|then|play|open|search|type|volume|song|movie|[0-9]+) .*") && w.length <= 7 && cleaned.matches("(?:.* )?(?:retry|try again|reload|refresh)(?: .*)?")) return new String[]{"select", "retry", "1"};
         if (cleaned.matches("(please |ok |okay )?(go )?back")) return new String[]{"press", "back", "1"};
         if (cleaned.matches("(ok |okay |yes |yeah )?(play|open|select|choose|pick|press|click|hit|tap)? ?(on )?(that|this|this one|that one|it|select|adi|idi)( only| one)?( pettu)?")) return new String[]{"press", "ok", "1"};
         if (cleaned.matches("(no |not this |not that |play |show |put )*(another|another one|another video|different one|not this one|not this|something else|change the video|inkokati|inkoti|ఇంకోటి|ఇంకొకటి)( pettu| please| పెట్టు)?")) return new String[]{"another", "", "1"};

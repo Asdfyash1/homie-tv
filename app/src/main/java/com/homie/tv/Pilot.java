@@ -98,7 +98,36 @@ final class Pilot {
         keys(Map.of("ok", 23, "back", 4, "home", 3, "play", 126, "pause", 127, "chup", 166, "chdown", 167, "forward", 90, "rewind", 89).get(k), 1);
     }
 
+    /** What is on the TV now. An app that hides its screen gives an empty one marked hidden. */
     Screen look() throws Exception {
+        try { return watchScreen(); } catch (Tv.Hidden e) { Screen s = new Screen(); s.hidden = true; return s; }
+    }
+
+    private static String name(String pkg) { for (Map.Entry<String, String> e : APPS.entrySet()) if (e.getValue().equals(pkg)) return Character.toUpperCase(e.getKey().charAt(0)) + e.getKey().substring(1); return "This app"; }
+    private String blind() throws Exception { return name(front()) + " doesn't let me see its screen. Guide me: up, down, left, right, OK or back."; }
+
+    /** Looks at the TV after doing something: says what is selected now, and presses Retry once when a channel or app shows an error. */
+    void check(List<JSONObject> steps) {
+        try {
+            String d = steps.get(steps.size() - 1).optString("do");
+            if (!List.of("open", "channel", "play", "select", "pick", "move", "press", "find", "type").contains(d)) return;
+            boolean starts = List.of("open", "channel", "play", "select", "pick").contains(d);
+            pause(starts ? 2500 : 500);
+            Screen s = look();
+            if (s.hidden) { host.say(d.equals("play") || d.equals("channel") ? "" : "Done. " + blind()); return; }
+            if (!s.seen && s.retry() != null && Words.error(s.all)) {
+                host.say("The TV shows an error, so I'm pressing " + s.retry().label + ".");
+                choose(s, s.retry()); pause(4000); s = look();
+                host.say(s.retry() != null ? "It still shows the error. The channel or the internet may be down." : "The error is gone now.");
+                return;
+            }
+            if (d.equals("channel") || d.equals("play")) return;
+            String on = s.on();
+            if (!on.isEmpty()) host.say("Now on: " + on);
+        } catch (Exception e) { android.util.Log.w("Homie", "looking afterwards: " + e.getMessage()); }
+    }
+
+    private Screen watchScreen() throws Exception {
         String f = front();
         // These draw their own screen and describe nothing, so look at the picture.
         if (f.equals(APPS.get("youtube")) || f.equals(APPS.get("netflix"))) { byte[] p = tv.picture(); try (java.io.OutputStream o = new java.io.FileOutputStream(last)) { o.write(p); } catch (java.io.IOException ignored) { } return eyes.read(p); }
@@ -297,6 +326,7 @@ final class Pilot {
         pause(5000);
         if (!play) return;
         Screen s = look();
+        if (s.hidden) { host.say("I searched for " + q + ". " + blind()); return; }
         s.items.removeIf(x -> x.label.matches("(?is).*\\b(sponsored|advertisement)\\b.*"));
         if (s.seen) s.items.removeIf(x -> x.b < s.h / 5); // the search box repeats what was typed
         Screen.Item i = s.find(q);
@@ -306,6 +336,8 @@ final class Pilot {
 
     private void select(String name) throws Exception {
         Screen s = look(); Screen.Item i = s.find(name);
+        if (s.hidden) throw new Stuck(blind());
+        if (Words.key(name).matches("retry|try again|reload|refresh")) { if (s.retry() == null) throw new Lost("I don't see a Retry button now."); choose(s, s.retry()); return; }
         for (int n = 0; i == null && n < 3 && !s.items.isEmpty(); n++) { keys(20, 1); pause(500); s = look(); i = s.find(name); }
         if (i == null) throw new Lost(s.items.isEmpty() ? "I can't read this screen. Use move and OK." : "I can't see " + name + " on the screen.");
         choose(s, i);
@@ -315,6 +347,7 @@ final class Pilot {
         String before = "";
         for (int n = 0; n < 12; n++) {
             Screen s = look();
+            if (s.hidden) throw new Stuck(blind());
             if (s.find(name) != null) return;
             if (s.items.isEmpty()) throw new Stuck("I can't read this screen. Say move down instead.");
             String now = s.all + (s.focus == null ? "" : s.focus.t);
@@ -325,7 +358,7 @@ final class Pilot {
     }
 
     private void pick(int n) throws Exception {
-        Screen s = look(); Screen.Item i = s.seen ? null : s.nth(n);
+        Screen s = look(); if (s.hidden) throw new Stuck(blind()); Screen.Item i = s.seen ? null : s.nth(n);
         if (i != null) { choose(s, i); return; }
         if (!s.seen && !s.items.isEmpty() || n < 0) throw new Lost("I can't tell which one that is. Say its name.");
         // Screens read from a picture: count from the item that is selected now.
