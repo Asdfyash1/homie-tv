@@ -119,7 +119,7 @@ public class LogicTest {
     }
     @Test public void remembering() {
         java.util.List<String[]> past = java.util.List.of(new String[]{"App: tv. Just talking. Said: my name is ravi", "{}"}, new String[]{"play 1404", "{}"}, new String[]{"App: tv. Just talking. Said: what is my name", "{}"});
-        assertEquals(" They told you: my name is ravi.", Words.reminder("what is my name", past)); assertEquals("", Words.reminder("hi bro", past)); assertEquals(" They told you: nothing about that yet.", Words.reminder("what is my name", java.util.List.of())); assertEquals(" They told you: my name is ravi.", Words.reminder("play something for her", past));
+        assertEquals(" They told you: my name is ravi.", Words.reminder("what is my name", past)); assertEquals("", Words.reminder("hi bro", past)); assertEquals(" They told you: nothing about that yet.", Words.reminder("what is my name", java.util.List.of())); assertEquals(" They told you: my name is ravi.", Words.reminder("play something for her", past)); assertEquals(" They told you: my name is ravi.", Words.reminder("put a song for my dad", past));
         assertEquals("Your name is Ravi.", Words.yours("what is my name", "My name is Ravi.")); assertEquals("Yes, your name is Ravi.", Words.yours("do you remember my name", "Yes, my name is Ravi.")); assertEquals("You like Prabhas!", Words.yours("which actor do i like", "I like Prabhas!"));
         assertEquals("I don't know yet.", Words.yours("what is my name", "I don't know yet.")); assertEquals("My name is Homie.", Words.yours("what is your name", "My name is Homie."));
     }

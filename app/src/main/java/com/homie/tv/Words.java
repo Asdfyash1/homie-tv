@@ -166,10 +166,10 @@ final class Words {
 
     private static final String ASKS = "(?:what|who|whose|which|where|when|how|do you|did i|am i|tell me|can you tell)(?: .*)?";
 
-    /** For a question about themselves, or about "him" or "her": what this person told before. The small model finds it better right beside the message. */
+    /** For a question about themselves, or about "him" or "my dad": what this person told before. The small model finds it better right beside the message. */
     static String reminder(String said, List<String[]> past) {
         boolean own = said.matches(ASKS) && (" " + said + " ").matches(".* (?:my|i|me) .*");
-        if (!own && !(" " + said + " ").matches(".* (?:him|her|them|he|she|they|his) .*")) return "";
+        if (!own && !(" " + said + " ").matches(".* (?:him|her|them|he|she|they|his|(?:my|our) [^ ]+|amma|nanna|mom|dad) .*")) return "";
         List<String> l = new ArrayList<>();
         for (String[] x : past) {
             String s = x[0].substring(x[0].lastIndexOf("Said: ") < 0 ? 0 : x[0].lastIndexOf("Said: ") + 6);

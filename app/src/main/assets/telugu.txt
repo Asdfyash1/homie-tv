@@ -1,6 +1,6 @@
 ekkuva=too much
 yekkuva=too much
-takkuva=too little
+takkuva=too low, can't hear
 vinapadatledu=can't hear
 vinapadatle=can't hear
 vinabadatledu=can't hear
@@ -120,3 +120,8 @@ evaru=who
 chudu=look
 vinu=listen
 cheppandi=tell
+thakkuva=too low, can't hear
+vinabadatam=hearing
+thaggindi=has become low
+peddaga=louder
+chinnaga=softer
