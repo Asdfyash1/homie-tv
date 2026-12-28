@@ -67,7 +67,7 @@ public class LogicTest {
         assertEquals("pick 2", q("okay play that second one")); assertEquals("pick 3", q("the third video")); assertEquals("pick 2", q("number two")); assertEquals("pick 1", q("number one"));
         assertEquals("move left 2", q("move some left")); assertEquals("move left 1", q("left")); assertEquals("move down 2", q("okay to move some down")); assertEquals("move right 3", q("right right right")); assertEquals("move down 1", q("కిందకి"));
         assertEquals("press ok 1", q("play this one")); assertEquals("press ok 1", q("select")); assertEquals("press back 1", q("go back")); assertEquals("another 1", q("play another one"));
-        for (String s : new String[]{"play doraemon", "volume up", "1433", "play the second season of friends", "play", "play one", "turn it down", "open youtube", "okay", "play 658"}) assertEquals(s, "-", q(s));
+        for (String s : new String[]{"play doraemon", "1433", "play the second season of friends", "play", "play one", "turn it down", "open youtube", "okay", "play 658"}) assertEquals(s, "-", q(s));
         assertTrue(Words.bye("okay bye homie")); assertTrue(Words.bye("that's all")); assertFalse(Words.bye("play bye bye song")); assertTrue(Words.nod("okay")); assertFalse(Words.nod("okay play it"));
     }
     @Test public void skipping() {
@@ -141,6 +141,13 @@ public class LogicTest {
         assertEquals("play", Smart.steps(new org.json.JSONObject("{'need':'watch','title':'Eega','say':'x'}")).get(1).getString("do"));
         assertTrue(Smart.grammar("a FIX | b", "Eega Trailer | Morning Yoga").contains("choose")); assertEquals("a | b", Smart.grammar("a FIX | b", ""));
         Smart.Answer a = new Smart.Answer(); a.need = "pause"; a.steps.add(new org.json.JSONObject().put("do", "press").put("key", "pause")); Smart.live(a); assertEquals("mute", a.steps.get(0).getString("do")); assertEquals(1, a.steps.size());
+    }
+    @Test public void volume() {
+        for (String x : new String[]{"um vloume decease only 2 percent", "volume decrease only 2 percent", "reduce sound by 2", "sound 2 tagginchu", "vloume down 2%", "decrese the volume two"}) assertEquals(x, "volume down 2", q(x));
+        assertEquals("volume up 5", q("volume up")); assertEquals("volume up 5", q("sound penchu")); assertEquals("volume up 2", q("incrase the sound a little")); assertEquals("volume up 10", q("volume up by 10"));
+        assertEquals("volume to 30", q("set volume to 30")); assertEquals("volume to 20", q("volume 20"));
+        for (String x : new String[]{"dont increase the volume", "sound is too low", "play sound of music", "turn it down"}) assertEquals(x, "-", q(x));
+        assertEquals(23, Pilot.level("- STREAM_MUSIC:\n Muted: false\n Max: 100\n Current: 2 (speaker): 23, 8 (headphone): 40\n Devices: speaker")); assertEquals(-1, Pilot.level("")); assertEquals(1, Words.apart("decease", "decrease"));
     }
     @Test public void directOrders() {
         assertTrue(Words.broken("Network error | Retry")); assertFalse(Words.broken("How to retry an exam | Eega")); assertTrue(Words.trouble("not coming only yaar"));

@@ -70,7 +70,7 @@ final class Pilot {
             case "play": play(s.getString("title")); break;
             case "search": search(s.getString("text"), false); break;
             case "pick": pick(s.getInt("n")); break;
-            case "volume": keys("up".equals(s.getString("dir")) ? 24 : 25, s.optInt("by", 3)); break;
+            case "volume": volume(s.getString("dir"), s.optInt("by", 3)); break;
             case "mute": mute(true); break;
             case "unmute": mute(false); break;
             case "off": if (host.confirm("Turn the TV off?")) keys(223, 1); else throw new Stuck("Okay, I left the TV on."); break;
@@ -253,6 +253,24 @@ final class Pilot {
             if (box.equals("" + n)) throw new Stuck("There is no channel " + n + ".");
         }
         throw new Stuck("The TV didn't take the number " + n + ".");
+    }
+
+    /** The TV's volume now, or -1. Each press of the volume key changes it by one. */
+    private int level() throws Exception { return level(tv.sh("dumpsys audio | grep -A6 'STREAM_MUSIC:' | head -7")); }
+    static int level(String audio) {
+        java.util.regex.Matcher d = java.util.regex.Pattern.compile("Devices: (\\w+)").matcher(audio);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\(" + (d.find() ? d.group(1) : "speaker") + "\\): (\\d+)").matcher(audio);
+        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    }
+
+    private void volume(String dir, int by) throws Exception {
+        if (dir.equals("to")) {
+            int now = level(); if (now < 0) throw new Stuck("I can't read the TV's volume. Say up or down.");
+            if (now == by) { host.say("Volume is already " + now + "."); return; }
+            dir = by > now ? "up" : "down"; by = Math.abs(by - now);
+        }
+        keys(dir.equals("up") ? 24 : 25, by); pause(300);
+        int now = level(); if (now >= 0) host.say("Volume is now " + now + ".");
     }
 
     private void mute(boolean want) throws Exception {

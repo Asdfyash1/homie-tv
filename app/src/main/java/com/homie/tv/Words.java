@@ -50,7 +50,7 @@ final class Words {
 
     private static final Map<String, String> TYPO = new HashMap<>(), SOUND = new HashMap<>();
     static {
-        String[] t = "opn open opne open oepn open opan open plya play paly play ply play pley play bak back bck back hom home hme home mut mute mutte mute unmut unmute nd and otg ott wat what jiio jio geo jio jeo jio gio jio jiyo jio vol volume secnd second dwn down rite right lft left".split(" ");
+        String[] t = "opn open opne open oepn open opan open plya play paly play ply play pley play bak back bck back hom home hme home mut mute mutte mute unmut unmute nd and otg ott wat what jiio jio geo jio jeo jio gio jio jiyo jio vol volume secnd second dwn down rite right lft left decease decrease deceased decrease decrise decrease dicrease decrease descrease decrease redce reduce reduse reduce inrease increase incresa increase loder louder luder louder".split(" ");
         for (int i = 0; i < t.length; i += 2) TYPO.put(t[i], t[i + 1]);
         for (String w : "netflix youtube disney hotstar navigator volume increase decrease channel change scroll settings screen search select video".split(" ")) SOUND.put(w.charAt(0) + skeleton(w), w);
     }
@@ -244,11 +244,44 @@ final class Words {
         for (String l : n) { String[] w = l.split(" "); for (int i = 0; i < w.length; i++) NTH.put(w[i], i + 1); }
     }
 
+    /** How many letters must change to turn a into b. */
+    static int apart(String a, String b) {
+        int[] d = new int[b.length() + 1]; for (int j = 0; j <= b.length(); j++) d[j] = j;
+        for (int i = 1; i <= a.length(); i++) { int was = d[0]; d[0] = i; for (int j = 1; j <= b.length(); j++) { int t = d[j]; d[j] = Math.min(Math.min(d[j], d[j - 1]) + 1, was + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1)); was = t; } }
+        return d[b.length()];
+    }
+    private static boolean like(String x, String words) { for (String w : words.split(" ")) if (x.equals(w) || w.length() > 5 && x.length() > 4 && x.charAt(0) == w.charAt(0) && apart(x, w) < 3) return true; return false; }
+
+    /** The number of volume steps they named, or 5. */
+    static int amount(String cleaned) {
+        String n = null;
+        for (String x : cleaned.replace("%", " ").split(" ")) { int k = NAMES.indexOf(x); if (x.matches("[1-9][0-9]?")) n = x; else if (k > 0 && !x.equals("one")) n = "" + k; }
+        if (n != null) return Math.min(50, Integer.parseInt(n));
+        return cleaned.matches(".*\\b(little|bit|slightly|konchem)\\b.*|.*కొంచెం.*") ? 2 : 5;
+    }
+
+    /** "Decrease the volume only 2 percent", with typing slips too: {volume, up/down/to, how much}, or null. The volume is never guessed. */
+    static String[] loud(String cleaned) {
+        String[] w = cleaned.replace("%", " ").trim().split("\\s+"); String way = null; boolean sound = false, number = false;
+        if (w.length > 10) return null;
+        for (String x : w) {
+            if (x.matches("dont|don't|not|never|play|open|channel|song|movie|and|then|why|how|what|too|is|was|undi|no|gone|100|0")) return null;
+            if (x.equals("sound") || x.equals("audio") || x.equals("సౌండ్") || x.equals("వాల్యూమ్") || like(x, "volume")) { sound = true; continue; }
+            String d = like(x, "up increase raise higher louder penchu penchandi పెంచు") ? "up" : like(x, "down decrease reduce lower quieter softer tagginchu tagginchandi thagginchu తగ్గించు") ? "down" : null;
+            if (d != null) { if (way != null && !way.equals(d)) return null; way = d; }
+            if (x.matches("[1-9][0-9]?")) number = true;
+        }
+        if (!sound) return null;
+        if (number && (way == null || cleaned.matches(".*\\b(to|till|until)\\b.*"))) return cleaned.matches(".*\\bby\\b.*") ? null : new String[]{"volume", "to", "" + amount(cleaned.replaceAll("\\b(two|for|won)\\b", ""))};
+        return way == null ? null : new String[]{"volume", way, "" + amount(cleaned)};
+    }
+
     /** Short replies in a call that need no thinking: {what, detail, how many}, or null. */
     static String[] quick(String said) {
         // "like move down", "bro click ok": the order is what follows
         String cleaned = said.replaceFirst("^(?:(?:like|bro|anna|dude|man|yaar|no|so|now|then|please|ok|okay|just|i said|can you|could you|you|u) )+(?=(?:move|go|press|click|hit|tap|select|scroll|up|down|left|right|back|retry|try|skip)\\b)", "");
-        String[] w = cleaned.split(" ");
+        String[] w = cleaned.split(" "), loud = loud(cleaned);
+        if (loud != null) return loud;
         boolean dont = (" " + said + " ").matches(".* (?:dont|don't|do not|never|stop) .*"), more = (" " + said + " ").matches(".* (?:and|then|move|play|open|search|type|volume|channel|song|movie|[0-9]+) .*");
         if (!dont && !more && w.length <= 7 && cleaned.matches("(?:.* )?(?:click|press|hit|tap|push)(?:ing|ed)? (?:.* )?(?:ok|okay)(?: .*)?")) return new String[]{"press", "ok", "1"};
         if (!dont && !(" " + said + " ").matches(".* (?:and|then|play|open|search|type|volume|song|movie|[0-9]+) .*") && w.length <= 7 && cleaned.matches("(?:.* )?(?:retry|try again|reload|refresh)(?: .*)?")) return new String[]{"select", "retry", "1"};

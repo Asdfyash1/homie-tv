@@ -41,6 +41,7 @@ final class Smart {
         JSONObject a = new JSONObject(wrote);
         Answer r = new Answer(); r.line = line; r.need = a.getString("need"); String say = a.optString("say"); r.say = say.trim(); r.steps = steps(a);
         if (r.need.equals("talk")) r.say = Words.yours(said, r.say);
+        if (r.need.equals("louder") || r.need.equals("quieter")) r.steps.get(0).put("by", Words.amount(said));
         r.raw = r.say.equals(say) ? wrote : Talk.answer(r.say, r.steps);
         for (Iterator<JSONObject> i = r.steps.iterator(); i.hasNext(); ) { // it may repeat a channel number, never make one up
             JSONObject s = i.next();

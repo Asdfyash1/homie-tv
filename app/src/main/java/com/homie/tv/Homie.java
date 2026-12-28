@@ -115,7 +115,7 @@ final class Homie implements Pilot.Host {
         String[] q = Words.quick(cmd);
         if (q == null) return null;
         JSONObject o = new JSONObject().put("do", q[0]); int n = Integer.parseInt(q[2]);
-        if (q[0].equals("press")) o.put("key", q[1]); else if (q[0].equals("move")) o.put("dir", q[1]).put("by", n); else if (q[0].equals("select")) o.put("name", q[1]); else if (q[0].equals("pick")) o.put("n", n); else if (q[0].equals("skip")) o.put("ad", q[1].equals("ad"));
+        if (q[0].equals("press")) o.put("key", q[1]); else if (q[0].equals("move") || q[0].equals("volume")) o.put("dir", q[1]).put("by", n); else if (q[0].equals("select")) o.put("name", q[1]); else if (q[0].equals("pick")) o.put("n", n); else if (q[0].equals("skip")) o.put("ad", q[1].equals("ad"));
         return new ArrayList<>(List.of(o));
     }
 
