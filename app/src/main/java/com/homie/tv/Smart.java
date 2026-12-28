@@ -37,7 +37,7 @@ final class Smart {
         // word for word what the next message will find in the past, so the model needn't read it again
         String line = "App: " + plain(app) + "." + (screen.isEmpty() ? "" : " On screen: " + plain(screen) + ".") + plain(Words.reminder(said, past)) + " Said: " + plain(Words.gloss(said, telugu));
         String p = before + "<|im_start|>user\n" + line + REPLY;
-        String wrote = engine.write(new JSONObject().put("prompt", p).put("n_predict", 200).put("grammar", talk ? TALK : grammar(grammar, screen)), 60000);
+        String wrote = engine.write(new JSONObject().put("prompt", p).put("n_predict", 200).put("grammar", talk ? TALK : Words.broken(screen) && Words.trouble(said) ? repair(grammar, screen) : grammar(grammar, screen)), 60000);
         JSONObject a = new JSONObject(wrote);
         Answer r = new Answer(); r.line = line; r.need = a.getString("need"); String say = a.optString("say"); r.say = say.trim(); r.steps = steps(a);
         if (r.need.equals("talk")) r.say = Words.yours(said, r.say);
@@ -73,6 +73,9 @@ final class Smart {
         JSONObject s = r.need.equals("pause") ? new JSONObject().put("do", "mute") : r.need.equals("resume") ? new JSONObject().put("do", "unmute") : r.need.equals("next") ? new JSONObject().put("do", "press").put("key", "chup") : null;
         if (s != null) { r.steps.clear(); r.steps.add(s); }
     }
+
+    /** The TV shows an error and they complain: press its button or explain, nothing else. */
+    static String repair(String g, String screen) { return grammar(TALK + " FIX \n" + g.substring(g.indexOf('\n') + 1), screen); }
 
     /** Lets the model choose only among the buttons or titles that really are on the screen. */
     static String grammar(String g, String screen) {

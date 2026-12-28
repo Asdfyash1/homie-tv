@@ -188,6 +188,9 @@ final class Words {
     /** A screen that says something went wrong. */
     static boolean error(String screen) { return screen.matches("(?is).*(retry|try again|error|failed|wrong|offline|no internet|not available|reload).*"); }
 
+    /** An error with a button that tries again. */
+    static boolean broken(String screen) { for (String x : screen.split("\\|")) if (key(x).matches("retry|try again|reload|refresh")) return true; return false; }
+
     /** Maybe a complaint about what the TV shows, so it is worth looking. */
     static boolean trouble(String cleaned) { return (" " + cleaned + " ").matches(".* (not|isnt|isn't|nothing|wrong|error|black|blank|stuck|stop|stopped|gone|retry|refresh|reload|try|again|fix|happen|happened|working|loading|buffering|raavatledu|ravatledu|raavatle|ravatle|raadam|raadu|ledu|malli|agipoindi|aagipoindi|avvatledu|internet|network|problem|why|screen|see|మళ్ళీ|మళ్లీ|రావట్లేదు|రావడం|లేదు|ఆగిపోయింది) .*"); }
 

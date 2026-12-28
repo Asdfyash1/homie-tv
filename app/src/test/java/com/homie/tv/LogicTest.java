@@ -143,6 +143,8 @@ public class LogicTest {
         Smart.Answer a = new Smart.Answer(); a.need = "pause"; a.steps.add(new org.json.JSONObject().put("do", "press").put("key", "pause")); Smart.live(a); assertEquals("mute", a.steps.get(0).getString("do")); assertEquals(1, a.steps.size());
     }
     @Test public void directOrders() {
+        assertTrue(Words.broken("Network error | Retry")); assertFalse(Words.broken("How to retry an exam | Eega")); assertTrue(Words.trouble("not coming only yaar"));
+        String g = Smart.repair("root ::= \"pause\" FIX \ntext ::= [a-z]\n", "Network error | Retry"); assertTrue(g.contains("\"Retry\"")); assertTrue(g.contains("talk")); assertFalse(g.contains("pause")); assertTrue(g.endsWith("\ntext ::= [a-z]\n"));
         for (String x : new String[]{"click ok", "ur not clicking ok", "press again ok", "press gaian ok", "bro press the ok button"}) assertEquals(x, "press ok 1", q(x));
         for (String x : new String[]{"retry", "try again", "yes retry", "hit retry on tv", "click on retry", "retry the channel"}) assertEquals(x, "select retry 1", q(x));
         assertEquals("move down 1", q("like move down")); assertEquals("move left 2", q("bro move left 2 times"));
