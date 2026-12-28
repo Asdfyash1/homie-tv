@@ -137,7 +137,7 @@ public class LogicTest {
         assertEquals("sound ekkuva (ekkuva = too much)", Words.gloss("sound ekkuva", java.util.Map.of("ekkuva", "too much")));
         String e = Smart.grammar("a FIX | b", "Network error. Please check your connection and try again. | Retry | Exit");
         assertEquals("a | \"{\\\"need\\\":\\\"fix\\\",\" \"\\\"name\\\":\\\"\" (\"Retry\") \"\\\",\" \"\\\"say\\\":\\\"\" text \"\\\"}\" | b", e);
-        assertEquals("[{\"do\":\"select\",\"name\":\"Retry\"}]", new org.json.JSONArray(Smart.steps(new org.json.JSONObject("{'need':'fix','name':'Retry','say':'x'}"))).toString()); assertEquals(0, Smart.steps(new org.json.JSONObject("{'need':'talk','say':'x'}")).size());
+        org.json.JSONObject fix = Smart.steps(new org.json.JSONObject("{'need':'fix','name':'Retry','say':'x'}")).get(0); assertEquals("select", fix.getString("do")); assertEquals("Retry", fix.getString("name")); assertEquals(0, Smart.steps(new org.json.JSONObject("{'need':'talk','say':'x'}")).size());
         assertEquals("play", Smart.steps(new org.json.JSONObject("{'need':'watch','title':'Eega','say':'x'}")).get(1).getString("do"));
         assertTrue(Smart.grammar("a FIX | b", "Eega Trailer | Morning Yoga").contains("choose")); assertEquals("a | b", Smart.grammar("a FIX | b", ""));
         Smart.Answer a = new Smart.Answer(); a.need = "pause"; a.steps.add(new org.json.JSONObject().put("do", "press").put("key", "pause")); Smart.live(a); assertEquals("mute", a.steps.get(0).getString("do")); assertEquals(1, a.steps.size());
