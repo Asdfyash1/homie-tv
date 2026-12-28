@@ -166,15 +166,42 @@ final class Words {
 
     private static final String ASKS = "(?:what|who|whose|which|where|when|how|do you|did i|am i|tell me|can you tell)(?: .*)?";
 
-    /** For a question: what this person told about themselves before. The small model finds it better right beside the question. */
+    /** For a question about themselves, or about "him" or "her": what this person told before. The small model finds it better right beside the message. */
     static String reminder(String said, List<String[]> past) {
-        if (!said.matches(ASKS)) return "";
+        boolean own = said.matches(ASKS) && (" " + said + " ").matches(".* (?:my|i|me) .*");
+        if (!own && !(" " + said + " ").matches(".* (?:him|her|them|he|she|they|his) .*")) return "";
         List<String> l = new ArrayList<>();
         for (String[] x : past) {
             String s = x[0].substring(x[0].lastIndexOf("Said: ") < 0 ? 0 : x[0].lastIndexOf("Said: ") + 6);
             if (s.matches("(?:.* )?(?:my|i|we|our|im|i'm)(?: .*)?") && !s.matches(ASKS)) l.add(s.length() > 80 ? s.substring(0, 80) : s);
         }
-        return l.isEmpty() ? "" : " They told you: " + String.join("; ", l) + ".";
+        return l.isEmpty() ? own ? " They told you: nothing about that yet." : "" : " They told you: " + String.join("; ", l) + ".";
+    }
+
+    /** Adds the meaning of common Telugu words: "sound ekkuva" becomes "sound ekkuva (ekkuva = too much)". */
+    static String gloss(String said, Map<String, String> telugu) {
+        List<String> l = new ArrayList<>();
+        for (String w : said.split(" ")) if (telugu.containsKey(w)) l.add(w + " = " + telugu.get(w));
+        return l.isEmpty() ? said : said + " (" + String.join(", ", l) + ")";
+    }
+
+    /** A screen that says something went wrong. */
+    static boolean error(String screen) { return screen.matches("(?is).*(retry|try again|error|failed|wrong|offline|no internet|not available|reload).*"); }
+
+    /** Maybe a complaint about what the TV shows, so it is worth looking. */
+    static boolean trouble(String cleaned) { return (" " + cleaned + " ").matches(".* (not|isnt|isn't|nothing|wrong|error|black|blank|stuck|stop|stopped|gone|retry|refresh|reload|try|again|fix|happen|happened|working|loading|buffering|raavatledu|ravatledu|raavatle|ravatle|raadam|raadu|ledu|malli|agipoindi|aagipoindi|avvatledu|internet|network|problem|why|screen|see|మళ్ళీ|మళ్లీ|రావట్లేదు|రావడం|లేదు|ఆగిపోయింది) .*"); }
+
+    /** Nothing but a greeting. */
+    static boolean greeting(String cleaned) { return cleaned.matches("(hi+|hello+|hey+|namaste|namaskaram|good (morning|afternoon|evening)|హాయ్|హలో|నమస్తే)( (bro|homie|anna|boss|there|dear|all|sir))*( how are you| ela unnav| bagunnava)?|how are you( bro| homie)?|bagunnava|ela unnav"); }
+
+    private static final java.util.regex.Pattern ORDER = java.util.regex.Pattern.compile("(?:please |ok |okay |can you |just )*(?:open|launch|play|search|find|type|mute|unmute|pause|resume|stop|volume|sound|increase|decrease|reduce|raise|lower|press|click|select|choose|pick|move|go|next|previous|turn|switch|off|home|back|channel|louder|quieter|full|put|watch)\\b.*|.* (?:pettu|pettandi|chey|cheyi|cheyyi|cheyandi|open|penchu|tagginchu|marchu|aapu|nokku|పెట్టు|పెట్టండి|చెయ్యి|చేయి|పెంచు|తగ్గించు|మార్చు|ఆపు|నొక్కు|ఓపెన్)");
+
+    /** A clear order, which the small trained model does at once. Everything else is for the one that thinks. */
+    static boolean order(String cleaned) {
+        String s = " " + cleaned + " ";
+        if (s.matches(".* (?:retry|again|malli|it|that|this|him|her|them|he|she|they|his|something|anything|some|any|one|these|those|because|so|good|nice|funny|everything|instead|not|dont|don't|edaina|emaina|manchi) .*")) return false;
+        if (s.matches(".*(?<![0-9])[0-9]{2,4}(?![0-9]).*") && !s.matches(".* (?:what|how|why|who|when|plus|minus|times|into|years?|old|rupees|percent) .*")) return true;
+        return cleaned.split(" ").length <= 8 && !cleaned.matches(ASKS) && ORDER.matcher(cleaned).matches();
     }
 
     /** "What is my name?" "My name is Ravi." The model mixes up whose name it is; turn it round. */

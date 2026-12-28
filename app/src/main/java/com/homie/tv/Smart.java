@@ -8,11 +8,11 @@ import org.json.*;
 
 /** The bigger model on this phone. It answers questions, picks things to watch and finds another way when a step fails. */
 final class Smart {
-    static final class Answer { String say = "", line = ""; List<JSONObject> steps = new ArrayList<>(); }
+    static final class Answer { String need = "talk", say = "", line = "", raw = ""; List<JSONObject> steps = new ArrayList<>(); }
 
-    private final Context ctx; private final Brain engine; private String start, grammar;
-    /** While only talking the model has no way to write a step for the TV. */
-    private static final String TALK = "root ::= \"{\\\"say\\\":\\\"\" [^\"\\\\\\x00-\\x1f]{1,150} \"\\\",\\\"steps\\\":[]}\"";
+    private final Context ctx; private final Brain engine; private String start, grammar; private Map<String, String> telugu;
+    /** For a greeting the model has no way to write a step for the TV. */
+    private static final String TALK = "root ::= \"{\\\"need\\\":\\\"talk\\\",\\\"say\\\":\\\"\" [^\"\\\\\\x00-\\x1f]{1,150} \"\\\",\\\"steps\\\":[]}\"";
 
     Smart(Context c) { ctx = c; engine = new Brain(c, "smart.gguf", 18766, 3072); }
 
@@ -25,30 +25,48 @@ final class Smart {
 
     private void rules() throws IOException {
         if (start != null) return;
-        grammar = asset("smart.gbnf"); start = "<|im_start|>system\n" + asset("smart.txt") + "<|im_end|>\n" + EXAMPLE;
+        grammar = asset("smart.gbnf"); start = "<|im_start|>system\n" + asset("smart.txt") + "<|im_end|>\n"; telugu = new HashMap<>();
+        for (String l : asset("telugu.txt").split("\n")) { String[] x = l.trim().split("=", 2); if (x.length == 2) telugu.put(x[0], x[1]); }
     }
 
-    /** past: earlier messages of this person and Homie's answers, oldest first. */
+    /** past: earlier messages of this person and Homie's answers, oldest first. It decides first what they need; that decides what the TV may do. */
     synchronized Answer think(String app, String screen, String said, List<String[]> past, boolean talk) throws Exception {
         rules();
         StringBuilder before = new StringBuilder(start), known = new StringBuilder(said);
         for (String[] x : past) { before.append("<|im_start|>user\n").append(x[0].startsWith("App: ") ? plain(x[0]) : "App: tv. Said: " + plain(x[0])).append(REPLY).append(plain(x[1])).append("<|im_end|>\n"); known.append(' ').append(x[0]).append(' ').append(x[1]); }
         // word for word what the next message will find in the past, so the model needn't read it again
-        String line = talk ? "App: tv. Just talking." + plain(Words.reminder(said, past)) + " Said: " + plain(said) : "App: " + plain(app) + "." + (screen.isEmpty() ? "" : " On screen: " + plain(screen) + ".") + " Said: " + plain(said);
+        String line = "App: " + plain(app) + "." + (screen.isEmpty() ? "" : " On screen: " + plain(screen) + ".") + plain(Words.reminder(said, past)) + " Said: " + plain(Words.gloss(said, telugu));
         String p = before + "<|im_start|>user\n" + line + REPLY;
-        JSONObject a = new JSONObject(engine.write(new JSONObject().put("prompt", p).put("n_predict", 160).put("grammar", talk ? TALK : grammar), 60000));
-        Answer r = new Answer(); r.line = line; r.say = a.optString("say").trim(); if (talk) r.say = Words.yours(said, r.say); r.steps = Brain.steps(a.getJSONArray("steps").toString());
+        JSONObject a = new JSONObject(engine.write(new JSONObject().put("prompt", p).put("n_predict", 200).put("grammar", talk ? TALK : grammar(grammar, screen)), 60000));
+        Answer r = new Answer(); r.line = line; r.need = a.getString("need"); r.say = a.optString("say").trim(); if (r.need.equals("talk")) r.say = Words.yours(said, r.say); r.steps = Brain.steps(a.getJSONArray("steps").toString());
         for (Iterator<JSONObject> i = r.steps.iterator(); i.hasNext(); ) { // it may repeat a channel number, never make one up
             JSONObject s = i.next();
             if (s.has("number") && !known.toString().matches("(?s).*(?<![0-9])" + s.getInt("number") + "(?![0-9]).*")) { i.remove(); if (r.steps.isEmpty()) r.say = "I don't know that channel's number."; }
         }
+        r.raw = Talk.answer(r.need, r.say, r.steps);
+        if (app.equals("jiotv")) live(r);
         return r;
     }
 
-    private static String example(String said, String say) { return "<|im_start|>user\nApp: tv. Just talking. Said: " + said + REPLY + "{\"say\":\"" + say + "\",\"steps\":[]}<|im_end|>\n"; }
+    /** Live TV can't be paused, and "another one" there is the next channel. */
+    static void live(Answer r) throws JSONException {
+        JSONObject s = r.need.equals("pause") ? new JSONObject().put("do", "mute") : r.need.equals("resume") ? new JSONObject().put("do", "unmute") : r.need.equals("next") ? new JSONObject().put("do", "press").put("key", "chup") : null;
+        if (s != null) { r.steps.clear(); r.steps.add(s); }
+    }
+
+    /** Lets the model choose only among the buttons or titles that really are on the screen. */
+    static String grammar(String g, String screen) {
+        boolean error = Words.error(screen); List<String> all = new ArrayList<>(), good = new ArrayList<>();
+        for (String x : screen.split("\\|")) {
+            x = plain(x).trim();
+            if (x.isEmpty() || x.length() > (error ? 30 : 70)) continue;
+            String q = "\"" + x.replaceAll("[\"\\\\\\p{Cntrl}]", "") + "\""; all.add(q);
+            if (!Words.key(x).matches("(.* )?(exit|close|cancel|back|dismiss|check|settings|help|report)( .*)?")) good.add(q);
+        }
+        if (error && !good.isEmpty()) all = good;
+        return g.replace(" FIX ", all.isEmpty() ? " " : " | \"{\\\"need\\\":\\\"" + (error ? "fix" : "choose") + "\\\",\\\"say\\\":\\\"\" text \"\\\",\\\"steps\\\":[{\\\"do\\\":\\\"select\\\",\\\"name\\\":\\\"\" (" + String.join(" | ", all) + ") \"\\\"}]}\" ");
+    }
 
     private static final String REPLY = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
-    /** A short talk that shows how to use what was said before. */
-    private static final String EXAMPLE = example("my dog is called bruno and i work in a bank", "Bruno is a lovely name! How is work at the bank?") + example("what is my dog called", "Your dog is called Bruno.") + example("where do i work", "You work in a bank.");
     private static String plain(String s) { return s.replace("<|", "").replace('\n', ' '); }
 }

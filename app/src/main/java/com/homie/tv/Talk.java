@@ -19,8 +19,8 @@ final class Talk {
         return l;
     }
 
-    synchronized void add(String who, String said, String say, List<JSONObject> steps) {
-        List<String[]> l = past(who); l.add(new String[]{said.length() > 340 ? said.substring(0, 340) : said, answer(say, steps)});
+    synchronized void add(String who, String said, String answer) {
+        List<String[]> l = past(who); l.add(new String[]{said.length() > 340 ? said.substring(0, 340) : said, answer});
         JSONArray a = new JSONArray(); for (String[] x : trim(l)) a.put(new JSONArray(Arrays.asList(x)));
         SharedPreferences.Editor e = prefs.edit();
         if (!prefs.contains(who) && prefs.getAll().size() >= PEOPLE) e.clear();
@@ -31,6 +31,6 @@ final class Talk {
     synchronized void clear() { prefs.edit().clear().apply(); }
 
     static List<String[]> trim(List<String[]> l) { return l.size() <= PAIRS ? l : new ArrayList<>(l.subList(l.size() - PAIRS / 2, l.size())); }
-    static String answer(String say, List<JSONObject> steps) { return "{\"say\":" + JSONObject.quote(cut(say)).replace("\\/", "/") + ",\"steps\":" + new JSONArray(steps).toString().replace("\\/", "/") + "}"; }
+    static String answer(String need, String say, List<JSONObject> steps) { return "{\"need\":\"" + need + "\",\"say\":" + JSONObject.quote(cut(say)).replace("\\/", "/") + ",\"steps\":" + new JSONArray(steps).toString().replace("\\/", "/") + "}"; }
     private static String cut(String s) { s = s.replace('\n', ' '); return s.length() > 160 ? s.substring(0, 160) : s; }
 }

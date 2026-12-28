@@ -130,11 +130,11 @@ final class Homie implements Pilot.Host {
         if (cmd.matches("(please )?(forget|clear|delete|reset|wipe) (everything|(our |the |this |my )?(chat|memory|history|messages|conversation))( history| memory| please| now)?")) { talk.forget(who); line("I've forgotten our chat.", false); return ""; }
         busy = true;
         List<String[]> past = talk.past(who); List<JSONObject> done = new ArrayList<>(); boolean meant = true;
-        turn.set(new ArrayList<>()); asked = null;
+        turn.set(new ArrayList<>()); asked = null; answered = null; boolean fine = false;
         long t = SystemClock.elapsedRealtime();
         try {
             state("Thinking");
-            boolean smarter = smart.here(), follow = smarter && !past.isEmpty() && Words.follow(cmd), ponder = follow || smarter && (Words.ponder(cmd) || Words.talk(cmd)); pilot.any = Words.anything(cmd);
+            boolean smarter = smart.here(), follow = smarter && !past.isEmpty() && Words.follow(cmd), ponder = smarter && (follow || Words.ponder(cmd) || Words.talk(cmd) || pilot.number(cmd) == null && !Words.order(cmd)); pilot.any = Words.anything(cmd);
             List<JSONObject> steps = quick(cmd);
             if (steps == null) {
                 if (!ponder) try { steps = brain.think(cmd); } catch (JSONException e) { if (!smarter) throw new Pilot.Stuck("I didn't get that. Say it another way."); }
@@ -142,7 +142,6 @@ final class Homie implements Pilot.Host {
                 boolean chat = steps != null && steps.isEmpty();
                 if (smarter && !(chat && !sure) && (steps == null || chat || steps.get(0).optString("do").equals("ask"))) {
                     steps = ask(cmd, past);
-                    if (!follow && Words.wildGuess(cmd, names(steps))) { android.util.Log.i("Homie", "not pressing " + steps); steps = new ArrayList<>(); }
                     if (steps.isEmpty()) return "";
                 }
             }
@@ -160,13 +159,13 @@ final class Homie implements Pilot.Host {
                 pilot.run(again); steps = again; done = again;
             }
             tvState = "TV connected"; tvOk = true; show(v -> v.tv(tvState, true));
-            return steps.get(steps.size() - 1).optString("do");
+            fine = true; return steps.get(steps.size() - 1).optString("do");
         } catch (Exception e) {
             String m = e.getMessage() == null ? "Something went wrong." : e.getMessage();
             android.util.Log.w("Homie", "failed " + m);
             line(m, true); if (!inThisCall || inCall) speak(m);
             return "";
-        } finally { busy = false; if (meant) talk.add(who, asked == null ? seen : asked, String.join(". ", turn.get()), done); turn.remove(); }
+        } finally { busy = false; if (meant) talk.add(who, asked == null ? seen : asked, answered != null && (fine || done.isEmpty()) ? answered : Talk.answer(done.isEmpty() ? "talk" : "do", String.join(". ", turn.get()), done)); turn.remove(); }
     }
 
     // ---- a call: say it once, then just keep talking
@@ -203,7 +202,7 @@ final class Homie implements Pilot.Host {
     }
 
     /** The last message as the smart model read it. */
-    private String asked;
+    private String asked, answered;
 
     private static List<String> names(List<JSONObject> steps) { List<String> l = new ArrayList<>(); for (JSONObject s : steps) l.add(s.optString("do")); return l; }
 
@@ -211,11 +210,11 @@ final class Homie implements Pilot.Host {
     private List<JSONObject> ask(String cmd, List<String[]> past) throws Exception {
         state("Thinking harder");
         long t = SystemClock.elapsedRealtime();
-        boolean talking = Words.talk(cmd);
-        String[] g = talking ? new String[]{"tv", ""} : pilot.glance();
+        boolean hello = Words.greeting(cmd), trouble = Words.trouble(cmd);
+        String[] g = hello ? new String[]{"tv", ""} : pilot.glance(Words.talk(cmd), trouble);
         Smart.Answer a;
-        try { a = smart.think(g[0], g[1], cmd, past, talking); if (g[1].isEmpty()) asked = a.line; } catch (JSONException e) { throw new Pilot.Stuck("I didn't get that. Say it another way."); }
-        android.util.Log.i("Homie", "smart ms " + (SystemClock.elapsedRealtime() - t) + " app " + g[0] + " say " + a.say + " steps " + a.steps);
+        try { a = smart.think(g[0], g[1], cmd, past, hello); if (g[1].isEmpty()) asked = a.line; answered = a.raw; } catch (JSONException e) { throw new Pilot.Stuck("I didn't get that. Say it another way."); }
+        android.util.Log.i("Homie", "smart ms " + (SystemClock.elapsedRealtime() - t) + " app " + g[0] + (g[1].isEmpty() ? "" : " screen") + " need " + a.need + " say " + a.say + " steps " + a.steps);
         if (!a.say.isEmpty()) { line(a.say, false); speak(a.say); }
         return a.steps;
     }
@@ -303,7 +302,7 @@ final class Homie implements Pilot.Host {
                 if (w.exists()) { long t = SystemClock.elapsedRealtime(); String s = ears.hear(w); android.util.Log.i("Homie", "TEST heard ms " + (SystemClock.elapsedRealtime() - t) + " " + s); }
                 if (text.startsWith("?")) { // the smart model alone; nothing reaches the TV
                     List<String[]> past = new ArrayList<>(); // as one conversation
-                    for (String c : text.substring(1).split("\\|")) { long t = SystemClock.elapsedRealtime(); Smart.Answer a = smart.think("jiotv", "", Words.clean(c), past, Words.talk(Words.clean(c))); past.add(new String[]{a.line, Talk.answer(a.say, a.steps)}); past = Talk.trim(past); android.util.Log.i("Homie", "TEST smart " + c + " => " + a.say + " " + a.steps + " ms " + (SystemClock.elapsedRealtime() - t)); }
+                    for (String c : text.substring(1).split("\\|")) { long t = SystemClock.elapsedRealtime(); String[] y = c.split("@", 2); String cc = Words.clean(y[0]); Smart.Answer a = smart.think("jiotv", y.length > 1 ? y[1].replace(';', '|') : "", cc, past, Words.greeting(cc)); past.add(new String[]{a.line, a.raw}); past = Talk.trim(past); android.util.Log.i("Homie", "TEST smart " + c + (Words.order(cc) ? " (order)" : "") + " => " + a.need + " " + a.say + " " + a.steps + " ms " + (SystemClock.elapsedRealtime() - t)); }
                     return;
                 }
                 for (String c : text.split("\\|")) { long t = SystemClock.elapsedRealtime(); android.util.Log.i("Homie", "TEST " + c + " => " + brain.think(Words.clean(c)) + " ms " + (SystemClock.elapsedRealtime() - t)); }

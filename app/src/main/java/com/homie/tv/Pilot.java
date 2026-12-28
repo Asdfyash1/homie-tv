@@ -114,17 +114,17 @@ final class Pilot {
     }
 
     /** What the smart model gets to know about the TV: {app, words on the screen}. */
-    String[] glance() {
+    String[] glance(boolean talk, boolean trouble) {
         String app = "unknown", seen = "";
         try {
             String f = front(); app = f.contains("launcher") || f.contains("home") ? "home" : f;
             for (Map.Entry<String, String> e : APPS.entrySet()) if (e.getValue().equals(f)) app = e.getKey();
-            if (!f.equals(JIO)) {
+            if (trouble || !talk && !f.equals(JIO)) {
                 Set<String> l = new LinkedHashSet<>();
                 for (Screen.Item i : look().items) if (i.label.length() > 2 && i.label.length() < 70) l.add(i.label);
                 StringBuilder b = new StringBuilder();
                 for (String x : l) { if (b.length() + x.length() > 600) break; b.append(b.length() == 0 ? "" : " | ").append(x); }
-                seen = b.toString();
+                seen = f.equals(JIO) && !Words.error(b.toString()) ? "" : b.toString(); // live TV shows no list, only errors matter
             }
         } catch (Exception ignored) { }
         return new String[]{app, seen};
@@ -169,7 +169,7 @@ final class Pilot {
         throw new Lost("That app didn't open.");
     }
 
-    private Integer number(String name) {
+    Integer number(String name) {
         String q = Words.key(name).replaceAll(" (channel|tv)$", ""); Integer loose = null;
         for (String l : prefs.getString("channels", CHANNELS).split("\n")) {
             String[] p = l.split("=");
